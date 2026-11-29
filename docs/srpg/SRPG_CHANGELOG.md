@@ -1,5 +1,17 @@
 # SRPG 변경 이력
 
+## 2026-11-30
+
+- 13차: 실험 설정 모음(설정 파일 `srpg-settings.json`)
+  - 기획 미정 값을 빌드 없이 바꾸는 설정 파일. 위치는 실행 파일 옆(에디터는 프로젝트 루트, `.gitignore`), 쓸 수 없으면 `persistentDataPath`. 파일이 없으면 값마다 `_키` 설명이 붙은 기본값 템플릿을 써 준다. 사용 안내 `SRPG_실험_설정_가이드.md`
+  - 키: `enemyAiEnabled`, `rewind.limit`/`perSideInHotseat`, `move.mode`/`movesPerActivation`/`longRangeMultiplier`/`endActivationAfterLongMove`, `fog.enabled`/`sightRange`/`inHotseat`, `ai.avoidDangerForShooters`/`avoidDangerHpPercent`/`dangerousTilePenalty`
+  - 로비에 들어올 때 한 번 읽어 로비 버튼의 시작값으로 쓴다. 버튼은 그 실행 동안만 바꾸고 파일에 쓰지 않는다. 로비에 적용 값 요약, 파일 경로, 경고 개수와 "설정 다시 읽기" 버튼(화면 미확인)
+  - 검증(순수 코드): 범위 밖은 경계로 맞추고 경고, 모르는 키는 무시하고 경고(대소문자·묶음 안내), 형식이 틀린 값은 그 키만 기본값, JSON이 깨지면 전부 기본값과 오류(줄 번호). JSON 읽기는 모르는 키를 알 수 있게 작은 순수 읽기(`SrpMiniJson`)를 새로 두었다. 맵·유닛 데이터 형식은 그대로
+  - 11차 AI 위험 회피 상수를 전투 상태에 복사되는 규칙 객체 `SrpAiTuning`으로 옮겼다(기본값 같음, `SrpBattleState.AiTuning`, `SrpBattleSimConfig.aiTuning`)
+  - 파일이 없거나 기본값이면 동작과 수치가 12차와 같다. AI 시뮬레이션 임계치는 바꾸지 않았고 임계치 테스트는 설정 파일을 읽지 않는다. 패키징 스크립트는 그대로(템플릿은 첫 실행에 생긴다)
+  - 테스트: `SrpM1Phase13Tests` 39건(전체 328개 통과)
+  - 검증: Unity 미실행(라이선스 미활성). 로직 테스트 328개 통과, `scripts/validate-repo.sh` 통과, `scripts/run-compile-check.sh` 통과. 확인 항목은 계획 문서 20.4절
+
 ## 2026-11-29
 
 - 12차: 전장의 안개(설정, 기본 끔)

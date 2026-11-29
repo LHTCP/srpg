@@ -1008,6 +1008,10 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         _state.MoveRule = SrpGameSettings.MoveRule != null
             ? SrpGameSettings.MoveRule.Clone()
             : SrpMoveRule.CreateDefault();
+        // AI 판단 기준(13차)도 같은 시점에 복사한다. 실험 설정 파일에서 온 값이며 로비에는 버튼이 없다.
+        _state.AiTuning = SrpGameSettings.AiTuning != null
+            ? SrpGameSettings.AiTuning.Clone()
+            : SrpAiTuning.CreateDefault();
     }
 
     /// <summary>로비의 안개 설정(12차)을 전투 상태에 넣는다. 핫시트는 FogInHotseat를 켰을 때만 안개를 쓴다.</summary>

@@ -63,3 +63,6 @@ Desktop.ini
 
 # Local-only workflow preferences
 project.local.json
+
+# 13차 실험 설정 파일: 에디터에서는 프로젝트 루트에 생긴다(개인 실험 값이라 커밋하지 않는다).
+/srpg-settings.json
