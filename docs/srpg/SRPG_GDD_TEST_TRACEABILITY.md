@@ -4,14 +4,14 @@
 
 | Item | Tests | Status | Notes |
 | --- | --- | --- | --- |
-| 지휘관 후퇴(이미 위험한 칸이면 덜 위험한 칸으로) (계획 문서 18절) | `SrpM1Phase11Tests.EnemyAi_CommanderRetreatsFromLethalTile` | 완전 | 공격 뒤 AP 1에서도 물러남 |
+| 지휘관 후퇴(이미 위험한 칸이면 덜 위험한 칸으로) (계획 문서 18절) | `SrpM1Phase11Tests.EnemyAi_CommanderRetreatsFromLethalTile`, `EnemyAi_CommanderRetreatCountsPathThroughVacatedTile` | 완전 | 공격 뒤 AP 1에서도 물러남. 비운 칸을 지나 따라오는 적(PR #112 리뷰) |
 | 제자리 처치가 후퇴보다 먼저 | `SrpM1Phase11Tests.EnemyAi_CommanderFinishesKillBeforeRetreating` | 완전 | 쓰러뜨리지 못하는 공격이면 먼저 물러남 |
 | 후퇴는 자리를 지킬 때만 | `SrpM1Phase11Tests.EnemyAi_CommanderRetreatOnlyWhileHolding` | 완전 | 혼자 남음, 지휘관 처치 규칙 꺼짐 |
 | 쉽게 쓰러지는 유닛의 위험 회피(사격 역할, HP 절반 이하, 앞줄 조건) | `SrpM1Phase11Tests.EnemyAi_ShooterAvoidsLethalTileWhileFrontLineRemains`, `EnemyAi_ShooterRetreatsFromLethalTile`, `EnemyAi_LowHpUnitAvoidsLethalAttackTile` | 완전 | |
 | 위험 판단의 경로·지형 사선 기준 | `SrpM1Phase11Tests.EnemyAi_DangerIgnoresBlockedLines`, 8차 지휘관 위험 판단 테스트 2건 | 완전 | |
 | 추가 조건의 AI 힌트(목표 칸, 처치할 유닛, 거점, 힌트 없는 조건) | `SrpM1Phase11Tests.EnemyAi_UsesReachHintFromCustomCondition`, `EnemyAi_UsesDefeatUnitsHintFromCustomCondition`, `EnemyAi_UsesZoneHintFromCustomCondition` | 완전 | 테스트용 조건 클래스를 등록해 확인 |
 | 내장 조건의 AI 힌트 | `SrpM1Phase11Tests.BuiltInConditions_ExposeAiHints`, 8차 추가 조건 AI 테스트 | 완전 | 수치가 바꾸기 전과 같음(계획 문서 18.1절) |
-| AI끼리 먼저 움직이는 쪽이 지던 문제 | `SrpM1Phase11Tests.QaIntegrated_HeuristicMirrorIsNotOneSided` | 부분 | 짧은 이동/긴 이동 기본값만. 기존 방식은 0.000 그대로(Q31) |
+| AI끼리 먼저 움직이는 쪽이 지던 문제 | `SrpM1Phase11Tests.QaIntegrated_HeuristicMirrorIsNotOneSided`(두 이동 규칙) | 부분 | 0이 아님만 고정. 기본값 0.027, 기존 방식 0.133으로 아직 쏠림(Q31) |
 
 ## 2026-11-25 update - 10차 이동 규칙 설정 추적
 

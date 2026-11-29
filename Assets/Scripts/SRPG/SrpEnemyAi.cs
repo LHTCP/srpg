@@ -359,8 +359,10 @@ public static class SrpEnemyAi
         public bool fragile;
         /// <summary>위험한 칸을 피하고, 이미 위험한 칸에 있으면 덜 위험한 칸으로 물러난다(holdPosition 또는 fragile).</summary>
         public bool avoidDanger;
-        /// <summary>적마다 다음 차례에 공격할 수 있는 칸. 위험 판단이 처음 필요할 때 만든다(GetThreats).</summary>
-        public List<EnemyThreat> threats;
+        /// <summary>적마다 다음 차례에 공격할 수 있는 칸(actor가 지금 칸에 있을 때). 위험 판단이 처음 필요할 때 만든다(GetThreats).</summary>
+        public List<EnemyThreat> threatsInPlace;
+        /// <summary>같은 것을 actor가 지금 칸을 비웠다고 보고 만든 것. 다른 칸으로 옮긴 뒤의 위험에 쓴다.</summary>
+        public List<EnemyThreat> threatsVacated;
         /// <summary>이동 판단에 쓰는 회복 스킬. 지금 자리에서는 쓸 곳이 없고 옮겨 가면 쓸 수 있는지 볼 때만 채운다.</summary>
         public readonly List<SupportSkill> supportSkills = new List<SupportSkill>();
     }
@@ -1587,8 +1589,9 @@ public static class SrpEnemyAi
 
     /// <summary>
     /// (x, y)에 섰을 때의 위험. 다음 적 차례에 그 칸을 공격할 수 있는 적이 모두 기본 공격을 한다고 보고 기준 피해를 더한다
-    /// (방어·반응·엄폐·시야 적용 전). 총을 쏠 수 있으면 사격, 아니면 근접으로 센다. 그로기인 적은 다음 차례를 잃으므로 뺀다.
-    /// 공격할 수 있는 칸은 적이 짧은 이동(moveRange) 한 번으로 실제로 갈 수 있는 칸(경로 탐색) 기준이다(GetThreats).
+    /// (방어·반응·엄폐·회피 적용 전). 총을 쏠 수 있으면 사격, 아니면 근접으로 센다. 그로기인 적은 다음 차례를 잃으므로 뺀다.
+    /// 공격할 수 있는 칸은 적이 짧은 이동(moveRange) 한 번으로 실제로 갈 수 있는 칸(경로 탐색)과 지형 사선 기준이다(GetThreats).
+    /// 지금 칸이면 actor가 그 자리에 있는 채로, 다른 칸이면 actor가 지금 칸을 비운 채로 적의 길을 찾는다.
     /// </summary>
     static DangerEstimate EstimateDanger(Situation s, int x, int y)
     {
@@ -1598,7 +1601,8 @@ public static class SrpEnemyAi
         if (!state.InBounds(x, y))
             return d;
         int index = state.Index(x, y);
-        foreach (var threat in GetThreats(s))
+        bool stays = x == actor.anchorX && y == actor.anchorY;
+        foreach (var threat in GetThreats(s, !stays))
         {
             if (threat.shoot[index])
             {
@@ -1627,19 +1631,22 @@ public static class SrpEnemyAi
     /// <summary>
     /// 적마다 다음 차례에 공격할 수 있는 칸을 한 번만 계산해 둔다.
     /// 출발점은 지금 칸과 짧은 이동 거리(SrpMoveRule.ShortRange) 안에서 실제로 설 수 있는 칸이다. 긴 이동은 AP를 다 써서 공격이 이어지지 않는다.
-    /// 사격: 출발점에서 체비셰프 거리 2 이상, 사거리 이하. 탄약이 없으면 장전에 AP를 쓰므로 지금 칸에서만 쏜다.
-    /// 근접: 출발점의 옆 칸(대각선 포함). 시야(사선 막힘)는 보지 않아 조금 넓게 잡는다.
+    /// 사격: 출발점에서 체비셰프 거리 2 이상, 사거리 이하, 지형 사선이 열린 칸. 탄약이 없으면 장전에 AP를 쓰므로 지금 칸에서만 쏜다.
+    /// 근접: 출발점의 옆 칸(대각선 포함).
+    /// vacated면 actor가 지금 칸을 비웠다고 보고 길을 찾는다(그 칸을 지나가는 길, actor의 교전 구역 가산 없음).
+    /// actor가 다른 칸으로 옮긴 뒤의 위험을 볼 때 쓴다. 비운 칸을 막힌 칸으로 두면 그 칸을 지나 따라오는 적을 놓친다.
     /// </summary>
-    static List<EnemyThreat> GetThreats(Situation s)
+    static List<EnemyThreat> GetThreats(Situation s, bool vacated)
     {
-        if (s.threats != null)
-            return s.threats;
+        var cached = vacated ? s.threatsVacated : s.threatsInPlace;
+        if (cached != null)
+            return cached;
 
         var state = s.state;
         var actor = s.actor;
         var rule = SrpBattleFlow.GetMoveRule(state);
         int size = state.Width * state.Height;
-        s.threats = new List<EnemyThreat>();
+        var threats = new List<EnemyThreat>();
         var sources = new List<Vector2Int>();
         foreach (var enemy in state.Units)
         {
@@ -1653,7 +1660,19 @@ public static class SrpEnemyAi
 
             sources.Clear();
             sources.Add(new Vector2Int(enemy.anchorX, enemy.anchorY));
-            foreach (var tile in SrpPathfinder.GetReachableWithCosts(state, enemy, rule.ShortRange(enemy)).Keys)
+            bool wasEliminated = actor.eliminated;
+            Dictionary<Vector2Int, int> reachable;
+            try
+            {
+                if (vacated)
+                    actor.eliminated = true;
+                reachable = SrpPathfinder.GetReachableWithCosts(state, enemy, rule.ShortRange(enemy));
+            }
+            finally
+            {
+                actor.eliminated = wasEliminated;
+            }
+            foreach (var tile in reachable.Keys)
                 sources.Add(tile);
 
             bool canShoot = enemy.maxAmmo > 0 && enemy.attackRange > 1;
@@ -1664,9 +1683,14 @@ public static class SrpEnemyAi
                 if (canShoot && (enemy.ammo > 0 || i == 0))
                     MarkShots(state, threat.shoot, source, enemy.attackRange);
             }
-            s.threats.Add(threat);
+            threats.Add(threat);
         }
-        return s.threats;
+
+        if (vacated)
+            s.threatsVacated = threats;
+        else
+            s.threatsInPlace = threats;
+        return threats;
     }
 
     /// <summary>center에서 체비셰프 거리 minRange 이상 maxRange 이하인 칸을 표시한다.</summary>

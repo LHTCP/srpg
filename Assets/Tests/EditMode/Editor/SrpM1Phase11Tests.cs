@@ -61,6 +61,25 @@ public class SrpM1Phase11Tests
         Assert.That(plain.type == SrpEnemyAiActionType.Move && plain.x <= 2, Is.False, "규칙이 꺼진 맵에서 물러났습니다.");
     }
 
+    [TestCase(TestName = "적 AI 지휘관은 물러날 칸을 고를 때 자기가 비운 칸을 지나 따라오는 적도 센다")]
+    public void EnemyAi_CommanderRetreatCountsPathThroughVacatedTile()
+    {
+        // 폭 1칸 통로(8x1). 근접 적(1,0, 이동 3, 근접 HP 5)이 지휘관(3,0, HP 5)을 노린다. 아군은 통로 끝(7,0).
+        // 지휘관이 비우면 적은 (3,0)을 지나 (4,0)까지 와서 (4,0)(5,0)을 칠 수 있다. 안전한 칸은 (6,0)뿐이다.
+        // (PR #112 리뷰: 지휘관 칸을 막힌 칸으로 두고 길을 찾으면 (4,0)이 안전해 보였다)
+        var state = CreateRuleState(width: 8, height: 1);
+        state.VictoryRule.commanderKill = true;
+        var commander = AddUnit(state, id: 1, owner: 1, x: 3, y: 0, moveRange: 3);
+        commander.isCommander = true;
+        commander.hp = 5;
+        AddUnit(state, id: 2, owner: 1, x: 7, y: 0);
+        AddUnit(state, id: 3, owner: 0, x: 1, y: 0, attackPower: 20, moveRange: 3);
+
+        var retreat = SrpEnemyAi.Decide(state, commander, 3, false);
+        Assert.That(retreat.type, Is.EqualTo(SrpEnemyAiActionType.Move));
+        Assert.That((retreat.x, retreat.y), Is.EqualTo((6, 0)));
+    }
+
     // ── 쉽게 쓰러지는 유닛의 위험 회피 ───────────────────────────────────────
 
     [TestCase(TestName = "사격 역할은 앞에 설 아군이 있으면 위험한 칸으로 다가가지 않고, 없으면 평소처럼 다가간다")]
@@ -263,8 +282,9 @@ public class SrpM1Phase11Tests
     // ── 시뮬레이션: 먼저 움직이는 쪽이 지던 문제 ──────────────────────────────
 
     [Category("SrpAiSim")]
-    [TestCase(TestName = "QA 통합 맵 AI 대 AI: 먼저 움직이는 진영이 항상 지지는 않는다(짧은 이동/긴 이동 기본값)")]
-    public void QaIntegrated_HeuristicMirrorIsNotOneSided()
+    [TestCase(false, TestName = "QA 통합 맵 AI 대 AI: 먼저 움직이는 진영이 항상 지지는 않는다(짧은 이동/긴 이동 기본값)")]
+    [TestCase(true, TestName = "QA 통합 맵 AI 대 AI: 먼저 움직이는 진영이 항상 지지는 않는다(기존 방식)")]
+    public void QaIntegrated_HeuristicMirrorIsNotOneSided(bool legacy)
     {
         var config = new SrpBattleSimConfig
         {
@@ -276,15 +296,17 @@ public class SrpM1Phase11Tests
             owner0Policy = new SrpHeuristicAiPolicy(),
             owner1Policy = new SrpHeuristicAiPolicy(),
             thresholds = SrpSimThresholdConfig.Default(),
+            moveRule = legacy ? SrpMoveRule.CreateLegacy() : null,
         };
 
         var outcome = SrpBattleSimRunner.RunBatch(config, writeReport: false).report.outcome;
         Debug.Log(
-            $"[SRPG][AI-Sim][QaMirror] w0={outcome.owner0WinRate:F3}, w1={outcome.owner1WinRate:F3}, " +
+            $"[SRPG][AI-Sim][QaMirror{(legacy ? "-Legacy" : "")}] w0={outcome.owner0WinRate:F3}, w1={outcome.owner1WinRate:F3}, " +
             $"draw={outcome.drawRate:F3}, avgR={outcome.averageRounds:F2}");
 
-        // 측정값(2026-11-29, 300회): 10차까지 owner 0 승률 0.000(먼저 움직인 사격수가 전진했다가 첫 라운드에 쓰러짐).
-        // 11차 0.113, 평균 5.80라운드. 맵 배치(owner 1이 가운데에 한 칸 가깝다)와 행동 순서 때문에 고르게 나뉘지는 않는다.
+        // 측정값(2026-11-29, 300회): 10차까지 owner 0 승률 0.000(두 규칙 모두. 먼저 움직인 사격수가 전진했다가 첫 라운드에 쓰러짐).
+        // 11차 기본값 0.027(평균 6.03라운드), 기존 방식 0.133(평균 9.68라운드). 맵 배치(owner 1이 가운데에 한 칸 가깝다)와
+        // 행동 순서 때문에 고르게 나뉘지는 않고, 위험 회피 기준을 조금만 바꿔도 크게 흔들린다(계획 문서 18.2절).
         // 값은 고정하지 않고 "한쪽이 전부 이기지 않는다"와 "고착되지 않는다"만 본다.
         Assert.That(outcome.owner0WinRate, Is.GreaterThan(0f), "먼저 움직이는 진영이 한 판도 이기지 못했습니다.");
         Assert.That(outcome.drawRate, Is.LessThanOrEqualTo(0.10f), "무승부가 많습니다. 양쪽이 위험을 피하기만 하는지 확인하세요.");
