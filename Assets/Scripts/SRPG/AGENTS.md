@@ -21,6 +21,7 @@
 | `SrpMoveRule.cs` | 이동 규칙 설정(순수 데이터): 기존 방식(이동력 나눠 쓰기)/짧은 이동·긴 이동, 활성화당 횟수, 긴 이동 배수, 긴 이동 뒤 종료. 전투 상태가 들고, 규칙 처리는 `SrpBattleFlow`가 한다 |
 | `SrpVisibility.cs` | 전장의 안개(순수 로직, 12차): 설정(`SrpFogRule`, 기본 끔), 진영별 가시 칸·보이는 적, 마지막으로 본 위치 기억(`SrpFogMemory`, 전투 상태에 들어 Clone과 함께 복사), 적 AI용 아는 정보 복제본 |
 | `SrpRewindBudget.cs` | 전투 중 되감기 횟수 한도(순수 로직): 남은 횟수, 소모, 판 시작 초기화, 로비 순환 값. 컨트롤러가 스냅숏 밖에 들고 있는다 |
+| `SrpAiTuning.cs` | 적 AI 판단 기준(순수 데이터, 13차): 위험 회피 기준(사격 역할, HP 비율, 위험 칸 감점). 11차 상수를 옮겼고 기본값이 같다. 전투 상태가 들고 Clone과 함께 복사, 판단은 `SrpEnemyAi`가 한다 |
 
 ### 2) HUD (`srpg-hud`)
 
@@ -60,6 +61,9 @@
 | `SrpDefaultSkills.cs` | 기본 스킬 데이터 |
 | `SrpMapPreset.cs` | 프리셋 enum |
 | `SrpGameSettings.cs` | 씬 간 설정 전달 |
+| `SrpExperimentSettings.cs` | 실험 설정(순수 로직, 13차): 정규화된 설정 묶음, 읽힌 값(DTO), 검증·정규화(범위 경계, 모르는 키, 형식 오류, 파싱 실패 시 기본값), 기본값 템플릿, 로비 요약 문구 |
+| `SrpExperimentSettingsFile.cs` | 실험 설정 파일 `srpg-settings.json`의 위치(실행 파일 옆/프로젝트 루트, 안 되면 persistentDataPath), 읽기, 템플릿 쓰기 |
+| `SrpMiniJson.cs` | 설정 파일용 작은 JSON 읽기(순수 로직, 13차). 키·값 형식을 그대로 돌려줘 모르는 키와 형식 오류를 경고할 수 있다. 맵·유닛 데이터는 계속 JsonUtility |
 
 ### 6) 로비 (`srpg-lobby`)
 

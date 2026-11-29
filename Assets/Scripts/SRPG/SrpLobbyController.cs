@@ -31,6 +31,7 @@ public class SrpLobbyController : MonoBehaviour
     Button          _btnRewindPerSide;
     Button          _btnMoveMode;
     Button          _btnFog;
+    TextMeshProUGUI _txtSettings;
     static readonly SrpMapPreset[] PresetValues =
     {
         SrpMapPreset.M1OpeningPrototype,
@@ -56,6 +57,8 @@ public class SrpLobbyController : MonoBehaviour
     {
         EnsureEventSystem();
         SrpFontWarmup.Warmup();
+        // 실험 설정 파일(13차)을 앱 시작 때 한 번 읽어 아래 버튼들의 시작값으로 쓴다. 로비로 돌아올 때는 다시 읽지 않는다.
+        SrpGameSettings.EnsureExperimentSettingsLoaded();
         BuildUi();
         RefreshMapDropdown();
         RefreshPresetButtons();
@@ -98,7 +101,7 @@ public class SrpLobbyController : MonoBehaviour
         crt.anchorMin = new Vector2(0.5f, 0.5f);
         crt.anchorMax = new Vector2(0.5f, 0.5f);
         crt.pivot     = new Vector2(0.5f, 0.5f);
-        crt.sizeDelta = new Vector2(640f, 820f);
+        crt.sizeDelta = new Vector2(640f, 980f);
 
         centerGo.AddComponent<Image>().color = new Color(0.08f, 0.10f, 0.14f, 0.92f);
 
@@ -156,12 +159,18 @@ public class SrpLobbyController : MonoBehaviour
         // 핫시트(적 AI 끔)의 되감기 횟수: 공유(기본) / 진영별.
         _btnRewindPerSide = MakeButton(battleOptionRow.transform, "", OnToggleRewindPerSide, 44, 20);
         RefreshRewindPerSideButton();
-        // 이동 방식: 짧게/길게(기본) / 기존. 세부 값(횟수, 배수, 긴 이동 뒤 종료)은 SrpGameSettings.MoveRule에서 바꾼다.
+        // 이동 방식: 짧게/길게(기본) / 기존. 세부 값(횟수, 배수, 긴 이동 뒤 종료)은 실험 설정 파일(srpg-settings.json)에서 바꾼다.
         _btnMoveMode = MakeButton(battleOptionRow.transform, "", OnToggleMoveMode, 44, 20);
         RefreshMoveModeButton();
-        // 전장의 안개: 끔(기본) / 켬. 시야 거리와 핫시트 적용은 SrpGameSettings.FogSightRange / FogInHotseat에서 바꾼다.
+        // 전장의 안개: 끔(기본) / 켬. 시야 거리와 핫시트 적용은 실험 설정 파일에서 바꾼다.
         _btnFog = MakeButton(battleOptionRow.transform, "", OnToggleFog, 44, 20);
         RefreshFogButton();
+
+        // 실험 설정(13차): 지금 적용 중인 값 요약, 설정 파일 경로, 경고 개수. 화면 미확인.
+        _txtSettings = MakeLabel(centerGo.transform, "", 15, new Color(0.75f, 0.82f, 0.9f), 84);
+        _txtSettings.textWrappingMode = TextWrappingModes.Normal;
+        MakeButton(centerGo.transform, "설정 다시 읽기 (srpg-settings.json)", OnReloadSettings, 40, 18);
+        RefreshSettingsSummary();
 
         // 전투 시작 버튼
         MakeButton(centerGo.transform, "전투 시작", OnStartBattle, 72, 30);
@@ -224,6 +233,7 @@ public class SrpLobbyController : MonoBehaviour
     {
         SrpGameSettings.EnemyAiEnabled = !SrpGameSettings.EnemyAiEnabled;
         RefreshEnemyAiButton();
+        RefreshSettingsSummary();
     }
 
     void RefreshEnemyAiButton()
@@ -244,6 +254,7 @@ public class SrpLobbyController : MonoBehaviour
     {
         SrpGameSettings.RewindLimit = SrpRewindBudget.NextLobbyLimit(SrpGameSettings.RewindLimit);
         RefreshRewindLimitButton();
+        RefreshSettingsSummary();
     }
 
     void RefreshRewindLimitButton()
@@ -262,6 +273,7 @@ public class SrpLobbyController : MonoBehaviour
     {
         SrpGameSettings.RewindPerSideInHotseat = !SrpGameSettings.RewindPerSideInHotseat;
         RefreshRewindPerSideButton();
+        RefreshSettingsSummary();
     }
 
     void RefreshRewindPerSideButton()
@@ -284,6 +296,7 @@ public class SrpLobbyController : MonoBehaviour
             ? SrpMoveMode.ShortLong
             : SrpMoveMode.Legacy;
         RefreshMoveModeButton();
+        RefreshSettingsSummary();
     }
 
     void RefreshMoveModeButton()
@@ -301,6 +314,7 @@ public class SrpLobbyController : MonoBehaviour
     {
         SrpGameSettings.FogEnabled = !SrpGameSettings.FogEnabled;
         RefreshFogButton();
+        RefreshSettingsSummary();
     }
 
     void RefreshFogButton()
@@ -313,6 +327,51 @@ public class SrpLobbyController : MonoBehaviour
         _btnFog.GetComponent<Image>().color = SrpGameSettings.FogEnabled
             ? new Color(0.36f, 0.30f, 0.55f, 0.9f)
             : new Color(0.28f, 0.38f, 0.55f, 0.9f);
+    }
+
+    /// <summary>설정 파일을 다시 읽는다. 로비 버튼으로 바꾼 값은 파일 값으로 돌아간다.</summary>
+    void OnReloadSettings()
+    {
+        SrpGameSettings.ReloadExperimentSettings();
+        RefreshEnemyAiButton();
+        RefreshRewindLimitButton();
+        RefreshRewindPerSideButton();
+        RefreshMoveModeButton();
+        RefreshFogButton();
+        RefreshSettingsSummary();
+    }
+
+    /// <summary>지금 적용 중인 값(로비 버튼 포함) 두 줄과 설정 파일 경로·경고 한 줄을 보여 준다.</summary>
+    void RefreshSettingsSummary()
+    {
+        if (_txtSettings == null)
+            return;
+        var current = SrpGameSettings.CaptureExperimentSettings();
+        var load = SrpGameSettings.ExperimentSettingsLoad;
+        string fileLine;
+        bool problem = false;
+        if (load == null)
+        {
+            fileLine = "설정 파일: 읽지 않음(코드 기본값)";
+        }
+        else
+        {
+            string path = load.path ?? "(쓰지 못함)";
+            string created = load.templateCreated ? " (기본값으로 새로 만듦)" : "";
+            fileLine = $"설정 파일: {path}{created}";
+            if (load.HasError)
+            {
+                fileLine += $"\n<color=#FF9A80>{load.error}</color>";
+                problem = true;
+            }
+            else if (load.warnings.Count > 0)
+            {
+                fileLine += $"\n<color=#FFD080>경고 {load.warnings.Count}개: {load.warnings[0]}</color>";
+                problem = true;
+            }
+        }
+        _txtSettings.text = $"{current.DescribeRules()}\n{current.DescribeAi()}\n<size=13>{fileLine}</size>";
+        _txtSettings.color = problem ? new Color(0.9f, 0.85f, 0.75f) : new Color(0.75f, 0.82f, 0.9f);
     }
 
     void OnStartBattle()

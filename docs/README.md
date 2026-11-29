@@ -80,6 +80,7 @@
 | [SRPG_IMPLEMENTATION_DECISIONS.md](srpg/SRPG_IMPLEMENTATION_DECISIONS.md) | 구현 브릿지와 다음 의사결정 후보 |
 | [SRPG_CHANGELOG.md](srpg/SRPG_CHANGELOG.md) | SRPG 변경 이력 |
 | [SRPG_AI_SIMULATION_GUIDE.md](srpg/SRPG_AI_SIMULATION_GUIDE.md) | AI 스텁 하이브리드 시뮬레이션 실행/판정 가이드 |
+| [SRPG_실험_설정_가이드.md](srpg/SRPG_실험_설정_가이드.md) | 빌드 없이 규칙·AI 값을 바꾸는 설정 파일(srpg-settings.json) 안내 |
 | [SRPG_GDD_TEST_TRACEABILITY.md](srpg/SRPG_GDD_TEST_TRACEABILITY.md) | GDD 항목별 자동화 테스트 커버 매핑 |
 | [SRPG_FUTURE_NETWORK.md](srpg/SRPG_FUTURE_NETWORK.md) | 향후 네트워크·AI 메모 |
 | [SRPG_V0_ARCHIVE.md](srpg/SRPG_V0_ARCHIVE.md) | v0 문서 아카이브 안내 |

@@ -161,13 +161,18 @@ public static class SrpEnemyAi
     const int HoldZoneSupportScore = 30;
 
     // 위험 판단(11차, 기획 미정이라 추천값). 근거는 SRPG_IMPLEMENTATION_DECISIONS.md "11차" 절.
+    // 13차에서 상수(사격 역할 회피, HP 비율, 위험 칸 감점)를 전투 상태의 SrpAiTuning으로 옮겼다. 기본값은 같다.
     // 사격 역할(주무장이 총기)은 핵심 유닛이 아니어도 위험한 칸을 피한다. 먼저 움직인 쪽 사격수가 전진했다가 집중 사격을 받던 문제의 대응.
-    const bool AvoidDangerForShooters = true;
-    // HP가 최대치의 이 비율(%) 이하인 유닛도 위험한 칸을 피한다. 0이면 쓰지 않는다.
-    const int AvoidDangerHpPercent = 50;
-    // 핵심 유닛이 아닌 유닛이 위험한 칸에 설 때의 감점. 공격 칸 가산(100)보다 커서 덜 위험한 칸이 있으면 그쪽을 고르고,
+    // 위험 칸 감점은 공격 칸 가산(100)보다 커서 덜 위험한 칸이 있으면 그쪽을 고르고,
     // 처단(200)·목표 확보(300)보다 작아 그런 기회는 위험해도 잡는다. 모든 칸이 위험하면 감점이 같아 평소처럼 고른다.
-    const int DangerousTilePenalty = 150;
+
+    static readonly SrpAiTuning DefaultTuning = SrpAiTuning.CreateDefault();
+
+    /// <summary>전투 상태의 AI 판단 기준(13차). 상태에 없으면 기본값(11차 상수와 같음)을 쓴다.</summary>
+    public static SrpAiTuning GetTuning(SrpBattleState state)
+    {
+        return state != null && state.AiTuning != null ? state.AiTuning : DefaultTuning;
+    }
 
     // 안개 속 탐색(12차, 기획 미정이라 추천값). 근거는 SRPG_IMPLEMENTATION_DECISIONS.md "12차" 절.
     // 아는 적(보이는 적, 마지막으로 본 위치)이 없고 승리 목표 쪽으로도 갈 데가 없으면 상대 시작 위치 중심 쪽으로 다가간다.
@@ -548,7 +553,7 @@ public static class SrpEnemyAi
         public bool holdPosition;
         /// <summary>
         /// 핵심 유닛이 아니지만 쉽게 쓰러지는 유닛(사격 역할, HP가 낮은 유닛)이다. 시간이 상대 편이면 쓰지 않는다.
-        /// 위험한 칸을 아예 빼지 않고 감점해(DangerousTilePenalty), 덜 위험한 공격 칸이나 접근 칸이 있으면 그쪽을 고른다.
+        /// 위험한 칸을 아예 빼지 않고 감점해(SrpAiTuning.dangerousTilePenalty), 덜 위험한 공격 칸이나 접근 칸이 있으면 그쪽을 고른다.
         /// </summary>
         public bool fragile;
         /// <summary>위험한 칸을 피하고, 이미 위험한 칸에 있으면 덜 위험한 칸으로 물러난다(holdPosition 또는 fragile).</summary>
@@ -638,7 +643,7 @@ public static class SrpEnemyAi
         s.goalOnlyApproach = s.holdPosition && s.reachGoals.Count > 0;
         // 쉽게 쓰러지는 유닛은 앞에 설 아군(핵심 유닛도, 쉽게 쓰러지는 유닛도 아닌 유닛)이 남아 있을 때만 위험을 피한다.
         // 모두가 피하기만 하면 전투가 고착되기 때문이다(지휘관이 혼자 남으면 평소처럼 움직이는 것과 같은 이유).
-        s.fragile = !s.mustPress && !IsKeyUnit(s, actor) && IsFragile(actor) && HasFrontLineAlly(s);
+        s.fragile = !s.mustPress && !IsKeyUnit(s, actor) && IsFragile(s, actor) && HasFrontLineAlly(s);
         s.avoidDanger = s.holdPosition || s.fragile;
 
         return s;
@@ -1641,8 +1646,9 @@ public static class SrpEnemyAi
         int originX = actor.anchorX;
         int originY = actor.anchorY;
         int currentScore = ScoreTile(s, originX, originY, 0, false, out _, out _);
+        int dangerPenalty = GetTuning(s.state).DangerousTilePenalty;
         if (s.fragile && IsDangerousTile(s, originX, originY))
-            currentScore -= DangerousTilePenalty;
+            currentScore -= dangerPenalty;
         int bestScore = currentScore;
         bool found = false;
         bool bestEnablesAction = false;
@@ -1659,7 +1665,7 @@ public static class SrpEnemyAi
                 continue;
             // 쉽게 쓰러지는 유닛은 위험한 칸을 감점한다(덜 위험한 칸이 있으면 그쪽).
             if (s.fragile && !tileSecures && IsDangerousTile(s, kv.Key.x, kv.Key.y))
-                score -= DangerousTilePenalty;
+                score -= dangerPenalty;
             if (score > bestScore
                 || (found && score == bestScore && IsEarlierTile(kv.Key, moveX, moveY)))
             {
@@ -1951,12 +1957,14 @@ public static class SrpEnemyAi
         return true;
     }
 
-    /// <summary>쉽게 쓰러지는 유닛인가: 사격 역할(주무장이 총기)이거나 HP가 AvoidDangerHpPercent 이하.</summary>
-    static bool IsFragile(SrpUnitRuntime unit)
+    /// <summary>쉽게 쓰러지는 유닛인가: 사격 역할(주무장이 총기)이거나 HP가 AI 기준(SrpAiTuning)의 비율 이하.</summary>
+    static bool IsFragile(Situation s, SrpUnitRuntime unit)
     {
-        if (AvoidDangerForShooters && unit.weaponClass == SrpWeaponClass.Firearm)
+        var tuning = GetTuning(s.state);
+        if (tuning.avoidDangerForShooters && unit.weaponClass == SrpWeaponClass.Firearm)
             return true;
-        return AvoidDangerHpPercent > 0 && unit.hp * 100 <= unit.maxHp * AvoidDangerHpPercent;
+        int hpPercent = tuning.AvoidDangerHpPercent;
+        return hpPercent > 0 && unit.hp * 100 <= unit.maxHp * hpPercent;
     }
 
     /// <summary>actor가 아닌 아군 중 앞에 설 유닛(핵심 유닛도, 쉽게 쓰러지는 유닛도 아닌 유닛)이 있는가.</summary>
@@ -1966,7 +1974,7 @@ public static class SrpEnemyAi
         {
             if (unit == null || unit.eliminated || unit.owner != s.actor.owner || unit == s.actor)
                 continue;
-            if (!IsKeyUnit(s, unit) && !IsFragile(unit))
+            if (!IsKeyUnit(s, unit) && !IsFragile(s, unit))
                 return true;
         }
         return false;

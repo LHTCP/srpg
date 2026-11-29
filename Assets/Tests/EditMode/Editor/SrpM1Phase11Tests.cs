@@ -419,7 +419,7 @@ public class SrpM1Phase11Tests
     /// 사격 역할 위험 회피용 전장(12x5). 사격수(1,2, 사거리 4, 이동 3)와 앞에 설 근접 아군(0,0).
     /// 적 사격수 둘(9,2)(9,3)은 x >= 3의 칸을 한 차례에 쏠 수 있다(HP 40).
     /// </summary>
-    static SrpBattleState CreateFragileState(out SrpUnitRuntime shooter, out SrpUnitRuntime frontLine)
+    internal static SrpBattleState CreateFragileState(out SrpUnitRuntime shooter, out SrpUnitRuntime frontLine)
     {
         var state = CreateRuleState(width: 12, height: 5);
         shooter = AddUnit(state, id: 1, owner: 1, x: 1, y: 2, attackPower: 8, attackRange: 4, moveRange: 3,
@@ -434,7 +434,7 @@ public class SrpM1Phase11Tests
     /// HP 기준 위험 회피용 전장(12x5). 근접 유닛(1,2, 이동 4)과 앞에 설 근접 아군(0,0).
     /// 공격 대상(6,2)의 옆 칸은 모두 움직이지 않는 사격수(9,2, 사거리 4, 사격 HP 20)가 쏠 수 있는 칸이다.
     /// </summary>
-    static SrpBattleState CreateLowHpState(out SrpUnitRuntime unit, out SrpUnitRuntime target)
+    internal static SrpBattleState CreateLowHpState(out SrpUnitRuntime unit, out SrpUnitRuntime target)
     {
         var state = CreateRuleState(width: 12, height: 5);
         unit = AddUnit(state, id: 1, owner: 1, x: 1, y: 2, attackPower: 8, moveRange: 4);
@@ -451,7 +451,7 @@ public class SrpM1Phase11Tests
             weaponClass: SrpWeaponClass.Firearm, maxAmmo: 1, ammo: 1);
     }
 
-    static int Chebyshev(int ax, int ay, int bx, int by)
+    internal static int Chebyshev(int ax, int ay, int bx, int by)
     {
         return Mathf.Max(Mathf.Abs(ax - bx), Mathf.Abs(ay - by));
     }

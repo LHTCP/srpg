@@ -1,5 +1,19 @@
 # SRPG GDD-테스트 추적 매핑표 (v2)
 
+## 2026-11-30 update - 13차 실험 설정 파일 추적
+
+| Item | Tests | Status | Notes |
+| --- | --- | --- | --- |
+| 기본값이 12차까지의 코드 기본값과 같음 (계획 문서 20절) | `SrpM1Phase13Tests.Settings_DefaultsMatchPreviousCode`, `Settings_TemplateRoundTripsToDefaults` | 완전 | 11차 AI 상수 값 포함 |
+| 템플릿 왕복, 빠진 키는 기본값 | `Settings_CustomValuesRoundTrip`, `Settings_MissingKeysUseDefaults` | 완전 | |
+| 범위 경계(경계로 맞추고 경고, 양 끝 값은 그대로) | `Settings_OutOfRangeIsClampedWithWarning`(10가지), `Settings_BoundaryValuesAreKept`, `Settings_LongRangeMultiplierIsClamped` | 완전 | |
+| 모르는 키·형식 오류·중복 키·모르는 버전 | `Settings_UnknownKeysAreIgnoredWithWarning`, `Settings_WrongTypeUsesDefaultForThatKey`, `Settings_DuplicateKeyAndVersion` | 완전 | 대소문자·묶음 안내 |
+| 파싱 실패 시 전부 기본값, 줄 번호 | `Settings_ParseFailureUsesAllDefaults`(8가지), `Settings_ParseErrorReportsLine`, `MiniJson_ParsesValues` | 완전 | |
+| 파일 위치(템플릿 생성, 대체 위치, 깨진 파일 보존) | `SettingsFile_CreatesTemplateThenReadsIt`, `SettingsFile_FallsBackWhenPrimaryIsNotWritable`, `SettingsFile_BrokenFileIsKept` | 부분 | 임시 폴더로 확인. 실제 `Application.dataPath` 위치는 Unity 확인 필요 |
+| 지금 설정에 넣기·읽기, 로비 요약 문구 | `Settings_ApplyAndCaptureGameSettings`, `Settings_DescribeForLobby` | 부분 | 로비 화면 표시는 미확인 |
+| AI 기준 규칙 객체의 스냅숏 복제와 판단 반영 | `AiTuning_IsPartOfSnapshot`, `AiTuning_ClampsWhenRead`, `AiTuning_ShooterAvoidanceCanBeTurnedOff`, `AiTuning_HpPercentChangesFragility` | 완전 | 감점 값의 판단 반영은 테스트하지 않음 |
+| 시뮬레이션 기본값 동일 | `AiTuning_SimulationDefaultIsUnchanged` | 완전 | 두 이동 규칙 |
+
 ## 2026-11-29 update - 12차 전장의 안개 추적
 
 | Item | Tests | Status | Notes |

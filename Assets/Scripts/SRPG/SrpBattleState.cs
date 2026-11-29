@@ -42,6 +42,12 @@ public class SrpBattleState
     /// </summary>
     public SrpFogRule FogRule { get; set; } = SrpFogRule.CreateDefault();
 
+    /// <summary>
+    /// 적 AI 판단 기준(13차, 위험 회피). 기본값은 11차 상수와 같다. 런타임은 실험 설정(SrpGameSettings.AiTuning)을 넣고,
+    /// 시뮬레이션은 설정이 없으면 기본값을 쓴다. null이면 기본값으로 본다. 판단은 SrpEnemyAi가 한다.
+    /// </summary>
+    public SrpAiTuning AiTuning { get; set; } = SrpAiTuning.CreateDefault();
+
     /// <summary>진영별 안개 기억(마지막으로 본 적 위치, 시작 위치 중심). Clone에 포함되어 되감기와 시뮬레이션이 같은 기억을 쓴다.</summary>
     public SrpFogMemory FogMemory { get; private set; } = new SrpFogMemory();
 
@@ -115,6 +121,7 @@ public class SrpBattleState
             VictoryProgress = new Dictionary<string, int>(VictoryProgress),
             MoveRule = MoveRule != null ? MoveRule.Clone() : SrpMoveRule.CreateDefault(),
             FogRule = FogRule != null ? FogRule.Clone() : SrpFogRule.CreateDefault(),
+            AiTuning = AiTuning != null ? AiTuning.Clone() : SrpAiTuning.CreateDefault(),
             FogMemory = FogMemory != null ? FogMemory.Clone() : new SrpFogMemory(),
         };
         foreach (var u in Units)

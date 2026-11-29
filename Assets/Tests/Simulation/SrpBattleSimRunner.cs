@@ -16,6 +16,8 @@ public struct SrpBattleSimConfig
     public SrpMoveRule moveRule;
     /// <summary>전장의 안개(12차). null이면 끔(기존 동작). 켠 수치는 임계치 테스트가 아니라 측정용으로만 잰다.</summary>
     public SrpFogRule fogRule;
+    /// <summary>적 AI 판단 기준(13차). null이면 기본값(11차 상수와 같음). 임계치 테스트는 넣지 않는다(설정 파일을 읽지 않는다).</summary>
+    public SrpAiTuning aiTuning;
 }
 
 public struct SrpSingleBattleResult
@@ -64,6 +66,8 @@ public static class SrpBattleSimRunner
             baseState.MoveRule = config.moveRule.Clone();
         if (config.fogRule != null)
             baseState.FogRule = config.fogRule.Clone();
+        if (config.aiTuning != null)
+            baseState.AiTuning = config.aiTuning.Clone();
         var metrics = new SrpSimMetrics
         {
             totalTrials = Mathf.Max(1, config.trials),
