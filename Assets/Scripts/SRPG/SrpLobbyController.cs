@@ -30,6 +30,7 @@ public class SrpLobbyController : MonoBehaviour
     Button          _btnRewindLimit;
     Button          _btnRewindPerSide;
     Button          _btnMoveMode;
+    Button          _btnFog;
     static readonly SrpMapPreset[] PresetValues =
     {
         SrpMapPreset.M1OpeningPrototype,
@@ -158,6 +159,9 @@ public class SrpLobbyController : MonoBehaviour
         // 이동 방식: 짧게/길게(기본) / 기존. 세부 값(횟수, 배수, 긴 이동 뒤 종료)은 SrpGameSettings.MoveRule에서 바꾼다.
         _btnMoveMode = MakeButton(battleOptionRow.transform, "", OnToggleMoveMode, 44, 20);
         RefreshMoveModeButton();
+        // 전장의 안개: 끔(기본) / 켬. 시야 거리와 핫시트 적용은 SrpGameSettings.FogSightRange / FogInHotseat에서 바꾼다.
+        _btnFog = MakeButton(battleOptionRow.transform, "", OnToggleFog, 44, 20);
+        RefreshFogButton();
 
         // 전투 시작 버튼
         MakeButton(centerGo.transform, "전투 시작", OnStartBattle, 72, 30);
@@ -291,6 +295,24 @@ public class SrpLobbyController : MonoBehaviour
         if (label != null)
             label.text = legacy ? "이동: 기존" : "이동: 짧게/길게";
         _btnMoveMode.GetComponent<Image>().color = new Color(0.28f, 0.38f, 0.55f, 0.9f);
+    }
+
+    void OnToggleFog()
+    {
+        SrpGameSettings.FogEnabled = !SrpGameSettings.FogEnabled;
+        RefreshFogButton();
+    }
+
+    void RefreshFogButton()
+    {
+        if (_btnFog == null)
+            return;
+        var label = _btnFog.GetComponentInChildren<TextMeshProUGUI>();
+        if (label != null)
+            label.text = SrpGameSettings.FogEnabled ? "안개: 켬" : "안개: 끔";
+        _btnFog.GetComponent<Image>().color = SrpGameSettings.FogEnabled
+            ? new Color(0.36f, 0.30f, 0.55f, 0.9f)
+            : new Color(0.28f, 0.38f, 0.55f, 0.9f);
     }
 
     void OnStartBattle()

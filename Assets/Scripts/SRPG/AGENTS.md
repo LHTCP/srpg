@@ -19,6 +19,7 @@
 | `SrpVictory.cs` | 승패 판정(순수 로직): 전멸, 맵이 켠 지휘관 처치/상호작용 목표, 맵의 승리 조건 목록과 패배 조건 목록(`ISrpVictoryCondition`, 내장 조건 4종), 적 AI 판단 힌트(`ISrpVictoryAiHintSource`), 라운드 종료 시 진행도 갱신 |
 | `SrpLineOfSight.cs` | 시야(LOS) 판정 모듈(순수 로직): 시야 불필요/지형 차단/지형·유닛 차단. 스킬 대상 지정이 사용 |
 | `SrpMoveRule.cs` | 이동 규칙 설정(순수 데이터): 기존 방식(이동력 나눠 쓰기)/짧은 이동·긴 이동, 활성화당 횟수, 긴 이동 배수, 긴 이동 뒤 종료. 전투 상태가 들고, 규칙 처리는 `SrpBattleFlow`가 한다 |
+| `SrpVisibility.cs` | 전장의 안개(순수 로직, 12차): 설정(`SrpFogRule`, 기본 끔), 진영별 가시 칸·보이는 적, 마지막으로 본 위치 기억(`SrpFogMemory`, 전투 상태에 들어 Clone과 함께 복사), 적 AI용 아는 정보 복제본 |
 | `SrpRewindBudget.cs` | 전투 중 되감기 횟수 한도(순수 로직): 남은 횟수, 소모, 판 시작 초기화, 로비 순환 값. 컨트롤러가 스냅숏 밖에 들고 있는다 |
 
 ### 2) HUD (`srpg-hud`)
@@ -33,6 +34,7 @@
 | 파일 | 설명 |
 | ---- | ---- |
 | `SrpGameController.Rendering.cs` | 그리드/유닛 렌더링 |
+| `SrpGameController.Fog.cs` | 전장의 안개 표시(12차): 보이지 않는 칸 어둡게, 보이지 않는 적 숨김, 마지막으로 본 위치 표시, 순서 패널 "?", 보이지 않는 적 로그 |
 | `SrpTileView.cs` | 타일 클릭 위임 |
 
 ### 4) 메이커 (`srpg-makers`)

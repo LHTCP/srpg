@@ -169,6 +169,13 @@ public static class SrpEnemyAi
     // 처단(200)·목표 확보(300)보다 작아 그런 기회는 위험해도 잡는다. 모든 칸이 위험하면 감점이 같아 평소처럼 고른다.
     const int DangerousTilePenalty = 150;
 
+    // 안개 속 탐색(12차, 기획 미정이라 추천값). 근거는 SRPG_IMPLEMENTATION_DECISIONS.md "12차" 절.
+    // 아는 적(보이는 적, 마지막으로 본 위치)이 없고 승리 목표 쪽으로도 갈 데가 없으면 상대 시작 위치 중심 쪽으로 다가간다.
+    // 그 중심에서 이 거리(체비셰프) 안이면 도착한 것으로 보고, 경로로 닿는 가장 가까운 보이지 않는 칸으로 간다.
+    const int ExploreArriveDistance = 2;
+    // 탐색 이동은 짧은 이동 거리까지만 쓴다. 긴 이동(AP 2)은 활성화를 끝내 적을 찾아도 쏘지 못하기 때문이다.
+    const bool ExploreWithShortMoveOnly = true;
+
     /// <summary>
     /// 현재 활성 유닛이 AP를 써서 할 다음 행동 하나(또는 차례 종료)를 고른다. 상태는 변경하지 않는다.
     /// AP를 쓰지 않는 행동(태세, 방향, 오버클럭)은 고르지 않는다. 전투를 진행할 때는 DecideStep을 쓴다.
@@ -181,6 +188,11 @@ public static class SrpEnemyAi
     {
         if (state == null || actor == null || actor.eliminated || actor.actionPoints <= 0 || actor.IsPgBroken)
             return SrpEnemyAiAction.EndTurn();
+
+        // 안개(12차): 자기 진영이 아는 정보(보이는 적, 마지막으로 본 위치)만 남긴 복제본으로 판단한다.
+        if (TryBuildKnowledgeView(state, actor, out var view, out var viewActor))
+            return FitMoveToState(state, actor, remainingMove,
+                DecideAction(Assess(view, viewActor), remainingMove, hasAttacked));
 
         return DecideAction(Assess(state, actor), remainingMove, hasAttacked);
     }
@@ -199,6 +211,19 @@ public static class SrpEnemyAi
         if (state == null || actor == null || actor.eliminated || actor.actionPoints <= 0 || actor.IsPgBroken)
             return SrpEnemyAiAction.EndTurn();
 
+        // 안개(12차): 자기 진영이 아는 정보만 남긴 복제본으로 판단하고, 이동은 실제 상태에서 갈 수 있는 칸으로 맞춘다.
+        if (TryBuildKnowledgeView(state, actor, out var view, out var viewActor))
+            return FitMoveToState(state, actor, remainingMove, DecideStepCore(view, viewActor, remainingMove, hasAttacked));
+
+        return DecideStepCore(state, actor, remainingMove, hasAttacked);
+    }
+
+    static SrpEnemyAiAction DecideStepCore(
+        SrpBattleState state,
+        SrpUnitRuntime actor,
+        int remainingMove,
+        bool hasAttacked)
+    {
         var s = Assess(state, actor);
 
         // 태세는 활성화의 첫 행동 전에만 바꿀 수 있으므로 가장 먼저 고른다.
@@ -309,10 +334,168 @@ public static class SrpEnemyAi
         if (canMove)
             return SrpEnemyAiAction.MoveTo(moveX, moveY);
 
+        // 안개(12차): 아는 적이 없고 승리 목표 쪽으로도 갈 데가 없으면 탐색한다.
+        if (s.fogExplore && !actor.hasMovedThisActivation && moveReach > 0
+            && TryPickExploreMove(s, moveReach, out int exploreX, out int exploreY))
+            return SrpEnemyAiAction.MoveTo(exploreX, exploreY);
+
         if (actor.CanReload() && actor.ammo <= 0)
             return SrpEnemyAiAction.Reload();
 
         return IdleAction(s, isShooter);
+    }
+
+    // ── 안개(12차) ───────────────────────────────────────────────────────────
+
+    /// <summary>안개가 켜져 있으면 actor 진영이 아는 정보만 남긴 복제본과 그 안의 actor를 만든다.</summary>
+    static bool TryBuildKnowledgeView(
+        SrpBattleState state,
+        SrpUnitRuntime actor,
+        out SrpBattleState view,
+        out SrpUnitRuntime viewActor)
+    {
+        view = null;
+        viewActor = null;
+        if (!SrpVisibility.IsActive(state))
+            return false;
+        view = SrpVisibility.BuildKnowledgeView(state, actor.owner);
+        viewActor = view.FindUnitById(actor.id);
+        return viewActor != null;
+    }
+
+    /// <summary>
+    /// 복제본에서 고른 이동 칸이 실제 상태에서 갈 수 없으면(보이지 않는 적이 길이나 칸을 막음) 갈 수 있는 칸 중
+    /// 그 칸에 가장 가까운 칸으로 바꾼다. 지금 칸보다 가까운 칸이 없으면 차례를 마친다.
+    /// 플레이어도 이동 범위 표시로 같은 정보를 얻으므로 공정성은 같다.
+    /// </summary>
+    static SrpEnemyAiAction FitMoveToState(SrpBattleState state, SrpUnitRuntime actor, int remainingMove, SrpEnemyAiAction action)
+    {
+        if (action.type != SrpEnemyAiActionType.Move)
+            return action;
+        var costs = SrpBattleFlow.GetMoveCosts(state, actor, remainingMove);
+        var wanted = new Vector2Int(action.x, action.y);
+        if (costs.ContainsKey(wanted))
+            return action;
+
+        int bestDist = Mathf.Max(Mathf.Abs(actor.anchorX - wanted.x), Mathf.Abs(actor.anchorY - wanted.y));
+        int bestCost = int.MaxValue;
+        var best = new Vector2Int(-1, -1);
+        foreach (var kv in costs)
+        {
+            int dist = Mathf.Max(Mathf.Abs(kv.Key.x - wanted.x), Mathf.Abs(kv.Key.y - wanted.y));
+            if (dist < bestDist || (dist == bestDist && best.x >= 0
+                && (kv.Value < bestCost || (kv.Value == bestCost && IsEarlierTile(kv.Key, best.x, best.y)))))
+            {
+                bestDist = dist;
+                bestCost = kv.Value;
+                best = kv.Key;
+            }
+        }
+        return best.x >= 0 ? SrpEnemyAiAction.MoveTo(best.x, best.y) : SrpEnemyAiAction.EndTurn();
+    }
+
+    /// <summary>
+    /// 탐색 이동: 상대 시작 위치 중심 쪽으로, 이미 거기 닿았으면 경로로 닿는 가장 가까운 보이지 않는 칸 쪽으로 최단 경로를 따라 간다.
+    /// 자리를 지키는 유닛, 시간이 자기 편인 진영, 거점 안의 유닛은 탐색하지 않는다.
+    /// </summary>
+    static bool TryPickExploreMove(Situation s, int moveReach, out int x, out int y)
+    {
+        var state = s.state;
+        var actor = s.actor;
+        x = actor.anchorX;
+        y = actor.anchorY;
+        if (s.holdPosition || s.timeOnMySide || ScoreHoldZones(s, actor.anchorX, actor.anchorY) > 0)
+            return false;
+        int reach = ExploreWithShortMoveOnly ? SrpBattleFlow.GetShortMoveReach(state, actor, moveReach) : moveReach;
+        if (reach <= 0)
+            return false;
+
+        int unlimited = state.Width * state.Height * 3;
+        var cameFrom = new Dictionary<Vector2Int, Vector2Int>();
+        var pathCosts = SrpPathfinder.GetReachableWithCosts(state, actor, unlimited, cameFrom);
+        if (pathCosts.Count == 0 || !TryPickExploreGoal(s, pathCosts, out var goal))
+            return false;
+
+        var origin = new Vector2Int(actor.anchorX, actor.anchorY);
+        var step = goal;
+        while (pathCosts[step] > reach)
+        {
+            if (!cameFrom.TryGetValue(step, out var previous) || previous == origin)
+                return false;
+            step = previous;
+        }
+        if (s.forbiddenTiles.Contains(step))
+            return false;
+        x = step.x;
+        y = step.y;
+        return true;
+    }
+
+    static bool TryPickExploreGoal(Situation s, Dictionary<Vector2Int, int> pathCosts, out Vector2Int goal)
+    {
+        var state = s.state;
+        var actor = s.actor;
+        goal = default;
+
+        // 1) 가장 가까운 상대 시작 위치 중심(아직 닿지 않은 것).
+        bool hasTarget = false;
+        var target = default(Vector2Int);
+        int targetDist = int.MaxValue;
+        foreach (int owner in state.PlayerOrder ?? new int[0])
+        {
+            if (owner == actor.owner || !state.FogMemory.TryGetStartCenter(owner, out var center))
+                continue;
+            int dist = Mathf.Max(Mathf.Abs(center.x - actor.anchorX), Mathf.Abs(center.y - actor.anchorY));
+            if (dist <= ExploreArriveDistance || dist >= targetDist)
+                continue;
+            hasTarget = true;
+            target = center;
+            targetDist = dist;
+        }
+        if (hasTarget)
+        {
+            int bestDist = int.MaxValue;
+            int bestCost = int.MaxValue;
+            foreach (var kv in pathCosts)
+            {
+                int dist = Mathf.Max(Mathf.Abs(kv.Key.x - target.x), Mathf.Abs(kv.Key.y - target.y));
+                if (dist < bestDist || (dist == bestDist && (kv.Value < bestCost
+                    || (kv.Value == bestCost && IsEarlierTile(kv.Key, goal.x, goal.y)))))
+                {
+                    bestDist = dist;
+                    bestCost = kv.Value;
+                    goal = kv.Key;
+                }
+            }
+            return true;
+        }
+
+        // 2) 경로로 닿는 가장 가까운 보이지 않는 칸.
+        var visible = SrpVisibility.ComputeVisibleTiles(state, actor.owner);
+        int nearest = int.MaxValue;
+        bool found = false;
+        foreach (var kv in pathCosts)
+        {
+            if (visible[state.Index(kv.Key.x, kv.Key.y)])
+                continue;
+            if (kv.Value < nearest || (kv.Value == nearest && IsEarlierTile(kv.Key, goal.x, goal.y)))
+            {
+                nearest = kv.Value;
+                goal = kv.Key;
+                found = true;
+            }
+        }
+        return found;
+    }
+
+    static bool HasEnemyUnit(SrpBattleState state, int owner)
+    {
+        foreach (var unit in state.Units)
+        {
+            if (unit != null && !unit.eliminated && unit.owner != owner)
+                return true;
+        }
+        return false;
     }
 
     // ── 상황 파악 ────────────────────────────────────────────────────────────
@@ -363,6 +546,10 @@ public static class SrpEnemyAi
         public List<EnemyThreat> threatsInPlace;
         /// <summary>같은 것을 actor가 지금 칸을 비웠다고 보고 만든 것. 다른 칸으로 옮긴 뒤의 위험에 쓴다.</summary>
         public List<EnemyThreat> threatsVacated;
+        /// <summary>
+        /// 안개(12차): 아는 적이 하나도 없다(판단용 복제본에 적이 없다). 접근할 곳이 없으면 탐색 이동을 한다(TryPickExploreMove).
+        /// </summary>
+        public bool fogExplore;
         /// <summary>이동 판단에 쓰는 회복 스킬. 지금 자리에서는 쓸 곳이 없고 옮겨 가면 쓸 수 있는지 볼 때만 채운다.</summary>
         public readonly List<SupportSkill> supportSkills = new List<SupportSkill>();
     }
@@ -390,6 +577,7 @@ public static class SrpEnemyAi
     static Situation Assess(SrpBattleState state, SrpUnitRuntime actor)
     {
         var s = new Situation { state = state, actor = actor };
+        s.fogExplore = SrpVisibility.IsActive(state) && !HasEnemyUnit(state, actor.owner);
         var rule = state.VictoryRule;
         s.commanderRule = rule != null && rule.commanderKill;
         s.mapHasCover = (state.CoverObjects != null && state.CoverObjects.Count > 0)

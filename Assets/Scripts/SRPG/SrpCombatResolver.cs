@@ -98,6 +98,9 @@ public static class SrpCombatResolver
             return false;
         if (attacker.owner == defender.owner)
             return false;
+        // 안개(12차): 공격자 진영이 보지 못하는 적은 기본 공격 대상으로 고를 수 없다. 안개가 꺼져 있으면 늘 보인다.
+        if (!SrpVisibility.IsUnitVisibleTo(state, attacker.owner, defender))
+            return false;
         int dist = state.ChebyshevAnchor(attacker, defender);
         var kind = ResolveBasicAttackKind(dist);
         if (kind == SrpBasicAttackKind.Melee)

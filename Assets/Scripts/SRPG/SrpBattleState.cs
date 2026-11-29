@@ -36,6 +36,15 @@ public class SrpBattleState
     /// </summary>
     public SrpMoveRule MoveRule { get; set; } = SrpMoveRule.CreateDefault();
 
+    /// <summary>
+    /// 전장의 안개 설정(12차). 기본은 끔이다. 런타임은 로비 설정(SrpGameSettings.FogEnabled 등)을 넣고,
+    /// 시뮬레이션은 설정에 따라 켠다. null이면 끈 것으로 본다. 판정은 SrpVisibility가 한다.
+    /// </summary>
+    public SrpFogRule FogRule { get; set; } = SrpFogRule.CreateDefault();
+
+    /// <summary>진영별 안개 기억(마지막으로 본 적 위치, 시작 위치 중심). Clone에 포함되어 되감기와 시뮬레이션이 같은 기억을 쓴다.</summary>
+    public SrpFogMemory FogMemory { get; private set; } = new SrpFogMemory();
+
     const uint DefaultRandomState = 0x9E3779B9u;
 
     /// <summary>
@@ -105,6 +114,8 @@ public class SrpBattleState
             CompletedRounds = CompletedRounds,
             VictoryProgress = new Dictionary<string, int>(VictoryProgress),
             MoveRule = MoveRule != null ? MoveRule.Clone() : SrpMoveRule.CreateDefault(),
+            FogRule = FogRule != null ? FogRule.Clone() : SrpFogRule.CreateDefault(),
+            FogMemory = FogMemory != null ? FogMemory.Clone() : new SrpFogMemory(),
         };
         foreach (var u in Units)
             s.Units.Add(u.Clone());
@@ -152,6 +163,7 @@ public class SrpBattleState
         st.LoadCoverObjects(map);
         st.LoadCoverSegments(map);
         st.RebuildEngagements();
+        SrpVisibility.RecordStartCenters(st);
         return st;
     }
 
@@ -701,6 +713,7 @@ public class SrpBattleState
             return false;
 
         unit.actionPoints = Mathf.Max(0, unit.actionPoints - 1);
+        SrpVisibility.RefreshMemory(this);
         return true;
     }
 

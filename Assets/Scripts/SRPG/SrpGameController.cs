@@ -120,6 +120,7 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
 
         _state = SrpBattleState.FromMap(initialMap);
         ApplyMoveRuleSetting();
+        ApplyFogSetting();
         SeedBattleRandom();
         _undo.Clear();
         _enemyAiEnabled = SrpGameSettings.EnemyAiEnabled;
@@ -239,7 +240,8 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
     {
         if (_gameOver) return;
 
-        var occ = _state.GetOccupant(x, y);
+        // 안개(12차): 보이지 않는 적이 있는 칸은 빈 칸처럼 다룬다(점유자 이름을 로그에 내지 않는다).
+        var occ = GetShownOccupant(x, y);
 
         if (_phase == Phase.SelectingSkillTarget && _selectedId.HasValue)
         {
@@ -350,7 +352,8 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         var cell = new Vector2Int(x, y);
         if (_moveCostMap.TryGetValue(cell, out int moveCost))
         {
-            _currentMovePreview = SrpPreviewEvaluator.EvaluateMove(_state, u, x, y);
+            // 안개(12차): 위협선은 지금 보이는 적만 보여 준다.
+            _currentMovePreview = SrpPreviewEvaluator.EvaluateMove(GetFogViewState(_state), u, x, y);
             RenderMovePreview(u, _currentMovePreview);
             int threatCount = _currentMovePreview != null ? _currentMovePreview.threats.Count : CountEnemyAttackersForTile(x, y, u.owner);
             int overwatchThreatCount = CountOverwatchThreats(_currentMovePreview);
@@ -639,7 +642,9 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
 
         if (!IsEnemyAiActivationCurrent(unitId, token))
             yield break;
-        LogLine($"유닛 완료 — {GetUnit(unitId)?.displayName}({unitId})");
+        var finished = GetUnit(unitId);
+        if (!IsHiddenFromViewer(finished))
+            LogLine($"유닛 완료 — {finished?.displayName}({unitId})");
         FinishActivation();
     }
 
@@ -654,7 +659,19 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         {
             var unit = GetUnit(unitId);
             var action = SrpEnemyAi.DecideStep(_state, unit, _remainingMove, _hasAttackedThisTurn);
-            return ExecuteEnemyAiAction(unit, action);
+            // 안개(12차): 보이지 않는 적의 행동은 로그에 "보이지 않는 적이 움직였습니다" 정도로만 남긴다.
+            bool hiddenBefore = IsHiddenFromViewer(unit);
+            BeginFogLogBuffer();
+            bool executed;
+            try
+            {
+                executed = ExecuteEnemyAiAction(unit, action);
+            }
+            finally
+            {
+                EndFogLogBuffer(hiddenBefore, IsHiddenFromViewer(unit), action.type);
+            }
+            return executed;
         }
         catch (System.Exception e)
         {
@@ -993,6 +1010,13 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
             : SrpMoveRule.CreateDefault();
     }
 
+    /// <summary>로비의 안개 설정(12차)을 전투 상태에 넣는다. 핫시트는 FogInHotseat를 켰을 때만 안개를 쓴다.</summary>
+    void ApplyFogSetting()
+    {
+        _state.FogRule = SrpGameSettings.BuildFogRule();
+        SrpVisibility.RefreshMemory(_state);
+    }
+
     /// <summary>
     /// HUD와 로그용 남은 이동 표시. 기존 방식은 남은 이동력, 짧은 이동/긴 이동은 남은 횟수와 두 거리.
     /// </summary>
@@ -1281,9 +1305,14 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
             return;
         }
 
+        // 안개(12차): 핫시트에서 안개를 켰으면 보는 진영이 바뀌므로 다시 그린다.
+        if (IsFogActive)
+            RefreshUnitViews();
         BeginSelectUnit(next);
         SpawnWorldFeedback(next, "\uD134 \uC2DC\uC791", new Color(1f, 0.92f, 0.35f));
-        LogLine($"행동 시작: {next.displayName}({next.id}) [SPD {next.speed}]");
+        LogLine(IsHiddenFromViewer(next)
+            ? "행동 시작: 보이지 않는 적"
+            : $"행동 시작: {next.displayName}({next.id}) [SPD {next.speed}]");
         CheckWin();
         if (!_gameOver && IsEnemyAiUnit(next))
             BeginEnemyAiActivation(next);
@@ -1313,6 +1342,7 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
 
         _state = SrpBattleState.FromMap(map);
         ApplyMoveRuleSetting();
+        ApplyFogSetting();
         SeedBattleRandom();
         BuildGrid();
         if (frameCameraOnStart) FrameBoardCamera();
@@ -1679,7 +1709,7 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         int count = 0;
         foreach (var enemy in _state.Units)
         {
-            if (enemy.eliminated || enemy.owner == friendlyOwner)
+            if (enemy.eliminated || enemy.owner == friendlyOwner || IsHiddenFromViewer(enemy))
                 continue;
             int dist = Mathf.Max(Mathf.Abs(enemy.anchorX - x), Mathf.Abs(enemy.anchorY - y));
             if (dist <= enemy.attackRange)
@@ -1733,7 +1763,8 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         int focusedOwner = GetFocusedOwner();
         foreach (var enemy in _state.Units)
         {
-            if (enemy.eliminated || enemy.owner == focusedOwner)
+            // 안개(12차): 위험 영역과 의도 표시는 보이는 적만.
+            if (enemy.eliminated || enemy.owner == focusedOwner || IsHiddenFromViewer(enemy))
                 continue;
 
             for (int y = 0; y < _state.Height; y++)
