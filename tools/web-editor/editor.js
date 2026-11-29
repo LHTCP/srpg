@@ -829,6 +829,7 @@
   }
 
   function addMapDoc(map, name, handle, source) {
+    mapUi.pick = null;
     docs.maps.push({ map: normalizeMap(map), name: (name || map.name || 'map').replace(/\.json$/i, '') + '.json', handle: handle || null, dirty: false, source });
     currentMap = docs.maps.length - 1;
   }
@@ -836,8 +837,10 @@
   const inBounds = (map, x, y) => x >= 0 && y >= 0 && x < map.width && y < map.height;
   const idx = (map, x, y) => y * map.width + x;
 
+  // 배치에 차지 칸(footprint)이 없으면 게임(SrpBattleState.CreateUnitFromTemplate)처럼 템플릿의 가로·세로 크기로 정한다.
   function placementCells(map, p) {
-    const offs = p.footprint && p.footprint.length ? p.footprint : [{ dx: 0, dy: 0 }];
+    let offs = p.footprint && p.footprint.length ? p.footprint : footprintFor(templateFor(map, p.templateId));
+    if (!offs.length) offs = [{ dx: 0, dy: 0 }];
     return offs.map((o) => [p.x + (o.dx | 0), p.y + (o.dy | 0)]);
   }
   function placementAt(map, x, y) {
@@ -921,7 +924,7 @@
       h('p', { class: 'desc' }, '게임 데이터 폴더의 SrpMaps/*.json. 여기 저장한 맵은 게임 로비의 맵 목록에 파일 이름으로 나옵니다. 내장 프리셋은 게임 코드 안에 있어 직접 바꿀 수 없으니, 복사해서 새 맵으로 저장하세요.'),
       h('div', { class: 'filebar' },
         h('span', null, '열린 맵: '),
-        loaded.length ? h('select', { onchange: (e) => { currentMap = parseInt(e.target.value, 10); mapUi.cell = null; renderMain(); } },
+        loaded.length ? h('select', { onchange: (e) => { currentMap = parseInt(e.target.value, 10); mapUi.cell = null; mapUi.pick = null; renderMain(); } },
           loaded.map((m, i) => h('option', { value: String(i), selected: i === currentMap }, `${m.name}${m.dirty ? ' *' : ''}`))) : h('span', { class: 'filename' }, '(없음)'),
         h('span', { style: 'flex:1' }),
         h('button', { onclick: openMapFile }, '맵 파일 열기'),
@@ -968,6 +971,7 @@
         h('button', { onclick: () => download(m.name, buildMapText(m)) }, '내려받기'),
         h('button', { class: 'danger', onclick: () => {
           if (m.dirty && !confirm(`${m.name}에 저장 안 한 변경이 있습니다. 닫을까요?`)) return;
+          mapUi.pick = null;
           docs.maps.splice(currentMap, 1); currentMap = Math.min(currentMap, docs.maps.length - 1); renderAll();
         } }, '닫기')),
       h('div', { class: 'row' },
@@ -1123,6 +1127,7 @@
   function applyTool(ctx, c, first) {
     const { map, dirty } = ctx;
     const { x, y } = c;
+    if (mapUi.pick && mapUi.pick.doc !== ctx.m) mapUi.pick = null;
     if (mapUi.pick) {
       mapUi.pick.target.x = x; mapUi.pick.target.y = y;
       mapUi.pick = null; dirty(); mapUi.dragging = false; drawMap(); renderMapSide();
@@ -1442,7 +1447,7 @@
       usesValue ? h('div', { class: 'row' }, cd.type === 'hold_point' ? '연속 점유 라운드' : '버틸 라운드', numInput(cd, 'value', { min: 1 }, redraw)) : null,
       usesTarget ? h('div', { class: 'row' }, '대상 유닛', targetSel) : null,
       usesTile ? h('div', { class: 'row' }, '칸 x', numInput(cd, 'x', { min: 0, max: map.width - 1 }, redraw), 'y', numInput(cd, 'y', { min: 0, max: map.height - 1 }, redraw),
-        h('button', { class: 'small', onclick: () => { mapUi.pick = { target: cd, label: `${CONDITION_LABELS[cd.type]} 칸 고르기` }; drawMap(); renderMapSide(); } }, '맵에서 고르기')) : null,
+        h('button', { class: 'small', onclick: () => { mapUi.pick = { doc: docs.maps[currentMap], target: cd, label: `${CONDITION_LABELS[cd.type]} 칸 고르기` }; drawMap(); renderMapSide(); } }, '맵에서 고르기')) : null,
       cd.type === 'hold_point' ? h('div', { class: 'row' }, '반경(0이면 한 칸, 1이면 3×3)', numInput(cd, 'radius', { min: 0, max: 5 }, redraw)) : null);
   }
 
