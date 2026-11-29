@@ -33,7 +33,7 @@ public partial class SrpGameController
     const float TurnOrderStripHeight = 82f;
     const float TurnOrderCurrentTokenSize = 66f;
     const float TurnOrderNextTokenSize = 48f;
-    const string OverlayLegendText = "범례: 초록=이동 중심점 | 주황=ZOC/주의 ring | 빨강=공격/위험 marker | 보라=스킬 marker | 청록=패링 가능 스킬 ring | 파랑=경계태세 marker | 연두=엄폐/방향엄폐 테두리 | 노랑=상호작용 목표 marker";
+    const string OverlayLegendText = "범례: 초록=이동 중심점(진한 초록=긴 이동 AP 2) | 주황=ZOC/주의 ring | 빨강=공격/위험 marker | 보라=스킬 marker | 청록=패링 가능 스킬 ring | 파랑=경계태세 marker | 연두=엄폐/방향엄폐 테두리 | 노랑=상호작용 목표 marker";
     readonly List<string> _log = new List<string>();
 
     enum SecondaryActionDrawerTab
@@ -1258,7 +1258,14 @@ public partial class SrpGameController
             _btnEndTurn.interactable = !_gameOver
                 && (_phase == Phase.UnitActive || (_phase == Phase.SelectingSkillTarget && _selectedId.HasValue));
         if (_btnUndo != null)
-            _btnUndo.interactable = _undo.Count > 0;
+        {
+            // 무제한(기본값)은 기존과 같다. 한도가 있으면 버튼에 남은 횟수를 붙이고, 0이면 막는다.
+            _btnUndo.interactable = CanUndo();
+            // 진영별 모드(핫시트)에서는 지금 행동 중인 진영의 남은 횟수를 보여 준다.
+            SetButtonLabel(_btnUndo, _rewindBudget.IsUnlimited
+                ? "되감기"
+                : $"되감기 {_rewindBudget.RemainingFor(CurrentRewindOwner())}");
+        }
         if (_btnUseSkill != null)
             _btnUseSkill.interactable = unitActive;
         if (_btnBasicAttack != null)
@@ -1318,7 +1325,7 @@ public partial class SrpGameController
         _txtContextTitle.text = $"{active.displayName} ({active.id})";
         var parts = new List<string>
         {
-            $"AP {active.actionPoints}/{active.maxActionPoints} | 이동 {_remainingMove}",
+            $"AP {active.actionPoints}/{active.maxActionPoints} | {DescribeMoveBudget(active)}",
             $"사거리 {active.attackRange} | 공격 대상 {_attackIds.Count}명",
             $"태세 {active.stance} | 방향 {active.facing}",
         };
@@ -1896,10 +1903,28 @@ public partial class SrpGameController
                 return $"행동 단계: AP 0, 이동/공격/스킬 불가. 행동 종료를 선택하세요\n{OverlayLegendText}";
         }
 
-        string moveInfo = _remainingMove > 0 ? $"이동력 {_remainingMove}" : "이동력 없음";
+        var moveUnit = _selectedId.HasValue ? GetUnit(_selectedId.Value) : null;
+        string moveInfo = SrpBattleFlow.GetMoveRule(_state).IsLegacy
+            ? (_remainingMove > 0 ? $"이동력 {_remainingMove}" : "이동력 없음")
+            : (moveUnit != null && SrpBattleFlow.CanMoveNow(_state, moveUnit, _remainingMove)
+                ? DescribeMoveBudget(moveUnit)
+                : "이동 없음");
         string atkInfo = _hasAttackedThisTurn ? "공격 완료" : "공격 가능 (활성화당 1회, AP가 남으면 계속 행동)";
         string dangerInfo = IsDangerAreaVisible ? "위험영역 ON" : "위험영역 OFF";
-        string undoInfo = _undo.Count > 0 ? "되감기 가능" : "되감기 없음(행동 확정 후 생성)";
+        int rewindOwner = CurrentRewindOwner();
+        string undoInfo;
+        if (!_rewindBudget.IsUnlimited && !_rewindBudget.CanRewindFor(rewindOwner))
+            undoInfo = _rewindBudget.Limit == 0 ? "되감기 꺼짐" : "되감기 횟수 소진";
+        else if (IsLastUndoOtherSide())
+            undoInfo = "되감기 불가(마지막 행동이 상대 진영)";
+        else
+        {
+            undoInfo = _undo.Count > 0 ? "되감기 가능" : "되감기 없음(행동 확정 후 생성)";
+            if (!_rewindBudget.IsUnlimited)
+                undoInfo += _rewindBudget.PerOwner
+                    ? $" P{rewindOwner} 남은 {_rewindBudget.RemainingFor(rewindOwner)}회"
+                    : $" 남은 {_rewindBudget.Remaining}회";
+        }
         return $"행동 단계: {moveInfo} | {atkInfo} | {dangerInfo} | {undoInfo}\n{OverlayLegendText}";
     }
 
@@ -2000,7 +2025,13 @@ public partial class SrpGameController
                 string cover = _currentMovePreview != null && _currentMovePreview.hasCover
                     ? $"엄폐 가능 ({_currentMovePreview.coverX},{_currentMovePreview.coverY})"
                     : "엄폐 가능 지점 없음";
-                return ("이동 Preview", $"위치 ({_hoverTileX},{_hoverTileY})\n이동 비용 {moveCost} | AP-1\n{cover}\n{risk}");
+                int moveAp = SrpBattleFlow.GetMoveApCost(_state, active, moveCost);
+                string moveKind = SrpBattleFlow.GetMoveRule(_state).IsLegacy
+                    ? string.Empty
+                    : SrpBattleFlow.IsLongMove(_state, active, moveCost)
+                        ? (SrpBattleFlow.GetMoveRule(_state).endActivationAfterLongMove ? " | 긴 이동, 뒤에 행동 종료" : " | 긴 이동")
+                        : " | 짧은 이동";
+                return ("이동 Preview", $"위치 ({_hoverTileX},{_hoverTileY})\n이동 비용 {moveCost} | AP-{moveAp}{moveKind}\n{cover}\n{risk}");
             }
         }
 

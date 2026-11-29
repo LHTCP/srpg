@@ -28,6 +28,9 @@ public class SrpLobbyController : MonoBehaviour
     TextMeshProUGUI _txtLoadStatus;
     TMP_Dropdown    _ddMapSelect;
     Button          _btnEnemyAi;
+    Button          _btnRewindLimit;
+    Button          _btnRewindPerSide;
+    Button          _btnMoveMode;
     // 프리셋 버튼 한 줄에 놓는 개수. 6개를 한 줄에 두면 버튼 폭이 약 84px라
     // "프로토타입" 같은 라벨이 글자 단위로 세 줄 이상 꺾여 버튼 밖으로 넘친다.
     const int PresetsPerRow = 3;
@@ -152,9 +155,20 @@ public class SrpLobbyController : MonoBehaviour
 
         MakeSeparator(centerGo.transform);
 
+        // 전투 설정 줄. 패널 높이를 늘리지 않도록 버튼을 한 줄에 둔다.
+        var battleOptionRow = MakeHorizontalRow(centerGo.transform, 44);
         // 적 AI 켜기/끄기. 끄면 양 진영을 직접 조작한다(핫시트).
-        _btnEnemyAi = MakeButton(centerGo.transform, "", OnToggleEnemyAi, 44, 22);
+        _btnEnemyAi = MakeButton(battleOptionRow.transform, "", OnToggleEnemyAi, 44, 20);
         RefreshEnemyAiButton();
+        // 되감기 횟수 한도. 끔 → 3 → 5 → 10 → 무제한 순으로 바꾼다(기본 무제한).
+        _btnRewindLimit = MakeButton(battleOptionRow.transform, "", OnCycleRewindLimit, 44, 20);
+        RefreshRewindLimitButton();
+        // 핫시트(적 AI 끔)의 되감기 횟수: 공유(기본) / 진영별.
+        _btnRewindPerSide = MakeButton(battleOptionRow.transform, "", OnToggleRewindPerSide, 44, 20);
+        RefreshRewindPerSideButton();
+        // 이동 방식: 짧게/길게(기본) / 기존. 세부 값(횟수, 배수, 긴 이동 뒤 종료)은 SrpGameSettings.MoveRule에서 바꾼다.
+        _btnMoveMode = MakeButton(battleOptionRow.transform, "", OnToggleMoveMode, 44, 20);
+        RefreshMoveModeButton();
 
         // 전투 시작 버튼
         MakeButton(centerGo.transform, "전투 시작", OnStartBattle, 72, 30);
@@ -226,11 +240,68 @@ public class SrpLobbyController : MonoBehaviour
         var label = _btnEnemyAi.GetComponentInChildren<TextMeshProUGUI>();
         if (label != null)
             label.text = SrpGameSettings.EnemyAiEnabled
-                ? "적 AI: 켬 (적 진영을 AI가 조작)"
-                : "적 AI: 끔 (양 진영을 직접 조작)";
+                ? "적 AI: 켬"
+                : "적 AI: 끔 (핫시트)";
         _btnEnemyAi.GetComponent<Image>().color = SrpGameSettings.EnemyAiEnabled
             ? new Color(0.18f, 0.50f, 0.22f, 0.95f)
             : new Color(0.28f, 0.38f, 0.55f, 0.9f);
+    }
+
+    void OnCycleRewindLimit()
+    {
+        SrpGameSettings.RewindLimit = SrpRewindBudget.NextLobbyLimit(SrpGameSettings.RewindLimit);
+        RefreshRewindLimitButton();
+    }
+
+    void RefreshRewindLimitButton()
+    {
+        if (_btnRewindLimit == null)
+            return;
+        var label = _btnRewindLimit.GetComponentInChildren<TextMeshProUGUI>();
+        if (label != null)
+            label.text = $"되감기: {SrpRewindBudget.DescribeLimit(SrpGameSettings.RewindLimit)}";
+        _btnRewindLimit.GetComponent<Image>().color = SrpGameSettings.RewindLimit == 0
+            ? new Color(0.45f, 0.25f, 0.22f, 0.9f)
+            : new Color(0.28f, 0.38f, 0.55f, 0.9f);
+    }
+
+    void OnToggleRewindPerSide()
+    {
+        SrpGameSettings.RewindPerSideInHotseat = !SrpGameSettings.RewindPerSideInHotseat;
+        RefreshRewindPerSideButton();
+    }
+
+    void RefreshRewindPerSideButton()
+    {
+        if (_btnRewindPerSide == null)
+            return;
+        var label = _btnRewindPerSide.GetComponentInChildren<TextMeshProUGUI>();
+        if (label != null)
+            label.text = SrpGameSettings.RewindPerSideInHotseat
+                ? "핫시트: 진영별"
+                : "핫시트: 공유";
+        _btnRewindPerSide.GetComponent<Image>().color = new Color(0.28f, 0.38f, 0.55f, 0.9f);
+    }
+
+    void OnToggleMoveMode()
+    {
+        if (SrpGameSettings.MoveRule == null)
+            SrpGameSettings.MoveRule = SrpMoveRule.CreateDefault();
+        SrpGameSettings.MoveRule.mode = SrpGameSettings.MoveRule.IsLegacy
+            ? SrpMoveMode.ShortLong
+            : SrpMoveMode.Legacy;
+        RefreshMoveModeButton();
+    }
+
+    void RefreshMoveModeButton()
+    {
+        if (_btnMoveMode == null)
+            return;
+        bool legacy = SrpGameSettings.MoveRule != null && SrpGameSettings.MoveRule.IsLegacy;
+        var label = _btnMoveMode.GetComponentInChildren<TextMeshProUGUI>();
+        if (label != null)
+            label.text = legacy ? "이동: 기존" : "이동: 짧게/길게";
+        _btnMoveMode.GetComponent<Image>().color = new Color(0.28f, 0.38f, 0.55f, 0.9f);
     }
 
     void OnStartBattle()

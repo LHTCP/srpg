@@ -50,9 +50,14 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
     {
         public SrpBattleState state;
         public int remainingMove;
+        /// <summary>이 행동을 한 진영. 핫시트 진영별 되감기 횟수에 쓴다.</summary>
+        public int owner;
     }
 
     int _undoResumeRemainingMove;
+
+    /// <summary>되감기 횟수 한도. 스냅숏(_state) 밖에 두어 되감기로 사용 횟수가 돌아가지 않는다. 판 시작 때 채운다.</summary>
+    readonly SrpRewindBudget _rewindBudget = new SrpRewindBudget();
 
     // ── 입력·페이즈 상태 ─────────────────────────────────────────────────────
 
@@ -114,9 +119,11 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
             initialMap = SrpDefaultMaps.GetPreset(startPreset);
 
         _state = SrpBattleState.FromMap(initialMap);
+        ApplyMoveRuleSetting();
         SeedBattleRandom();
         _undo.Clear();
         _enemyAiEnabled = SrpGameSettings.EnemyAiEnabled;
+        ResetRewindBudget();
 
         BuildGrid();
         if (frameCameraOnStart) FrameBoardCamera();
@@ -211,10 +218,17 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
             return;
         }
 
-        int manhattan = Mathf.Abs(unit.anchorX - x) + Mathf.Abs(unit.anchorY - y);
-        if (manhattan > _remainingMove)
+        if (!SrpBattleFlow.CanMoveNow(_state, unit, _remainingMove))
         {
-            LogLine($"이동 불가: 필요 이동력 {manhattan}, 현재 잔여 {_remainingMove}.");
+            LogLine($"이동 불가: 이번 활성화에 남은 이동이 없습니다. ({DescribeMoveBudget(unit)})");
+            return;
+        }
+
+        int manhattan = Mathf.Abs(unit.anchorX - x) + Mathf.Abs(unit.anchorY - y);
+        int reach = SrpBattleFlow.GetMoveReach(_state, unit, _remainingMove);
+        if (manhattan > reach)
+        {
+            LogLine($"이동 불가: 필요 이동력 {manhattan}, 지금 갈 수 있는 거리 {reach}.");
             return;
         }
 
@@ -470,11 +484,14 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
     // 이동/공격/스킬/재장전의 규칙 처리는 SrpBattleFlow가 한다(시뮬레이션과 공유).
     // 여기서는 되감기 기록, 화면 갱신, 활성화 종료 처리만 한다.
 
-    /// <summary>이동 1회를 실행한다. 이 이동으로 활성화가 끝났으면 true.</summary>
+    /// <summary>
+    /// 이동 1회를 실행한다. 클릭한 칸이 짧은 이동 범위면 AP 1, 긴 이동 범위면 AP 2를 쓴다(SrpBattleFlow.Move가 비용으로 정한다).
+    /// 이 이동으로 활성화가 끝났으면 true.
+    /// </summary>
     bool PerformMove(SrpUnitRuntime u, int x, int y, int moveCost)
     {
         PushUndo();
-        _remainingMove -= moveCost;
+        _remainingMove = SrpBattleFlow.RemainingMoveAfter(_state, _remainingMove, moveCost);
         var result = SrpBattleFlow.Move(_state, u, x, y, moveCost, this);
         return AfterMove(u, result);
     }
@@ -489,6 +506,13 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         }
         if (TryEndActivationIfPgBroken(u))
             return true;
+        if (result.activationEnded)
+        {
+            // 긴 이동 뒤 종료 설정(기본값)이면 남은 행동 없이 활성화를 끝낸다.
+            LogLine($"행동 종료: {u.displayName}({u.id}) 긴 이동 뒤에는 행동할 수 없습니다.");
+            FinishActivation();
+            return true;
+        }
         RefreshAfterAction(u);
         return false;
     }
@@ -741,6 +765,9 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         UpdateHud();
     }
 
+    static readonly Color ShortMoveTint = new Color(0.3f, 0.9f, 0.4f);
+    static readonly Color LongMoveTint = new Color(0.1f, 0.45f, 0.2f);
+
     void RefreshActiveHighlights(SrpUnitRuntime u)
     {
         ResetTileColors();
@@ -749,13 +776,15 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         _actionPreviewKind = SrpActionPreviewKind.None;
         _hoverPreviewSkillData = null;
         _hoverPreviewSkillRuntime = null;
-        if (_remainingMove > 0 && u.actionPoints > 0)
+        if (SrpBattleFlow.CanMoveNow(_state, u, _remainingMove))
         {
-            var costs = SrpPathfinder.GetReachableWithCosts(_state, u, _remainingMove);
+            // 짧은 이동(AP 1) 칸은 초록, 긴 이동(AP 2) 칸은 진한 초록. 기존 방식은 모두 초록이다.
+            var costs = SrpBattleFlow.GetMoveCosts(_state, u, _remainingMove);
             foreach (var kv in costs)
             {
                 _moveCostMap[kv.Key] = kv.Value;
-                SetOverlayTile(OverlayMove, kv.Key.x, kv.Key.y, new Color(0.3f, 0.9f, 0.4f));
+                var tint = SrpBattleFlow.IsLongMove(_state, u, kv.Value) ? LongMoveTint : ShortMoveTint;
+                SetOverlayTile(OverlayMove, kv.Key.x, kv.Key.y, tint);
             }
         }
         RefreshAttackTargets(u);
@@ -887,7 +916,10 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
 
     void OnUndo()
     {
-        if (_undo.Count == 0 || _phase == Phase.EnemyActing) return;
+        if (!CanUndo()) return;
+        // 사용 횟수는 스냅숏 밖에 있으므로 아래 복원으로 되돌아가지 않는다.
+        // 공유 모드(기본)에서는 진영과 무관하게 공유 횟수를 쓴다.
+        _rewindBudget.TryConsumeFor(_undo.Peek().owner);
         var snapshot = _undo.Pop();
         _state = snapshot.state;
         _undoResumeRemainingMove = snapshot.remainingMove;
@@ -908,14 +940,72 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         _hoverPreviewSkillRuntime = null;
         ResetTileColors();
         RefreshUnitViews();
-        LogLine("— 되감기 —");
+        if (_rewindBudget.IsUnlimited)
+            LogLine("— 되감기 —");
+        else if (_rewindBudget.PerOwner)
+            LogLine($"— 되감기 — (P{snapshot.owner} 남은 횟수 {_rewindBudget.RemainingFor(snapshot.owner)}/{_rewindBudget.Limit})");
+        else
+            LogLine($"— 되감기 — (남은 횟수 {_rewindBudget.Remaining}/{_rewindBudget.Limit})");
         _postUndoHint = true;
         _gameOver = false;
         _victoryResult = SrpVictoryResult.Undecided();
         UpdateHud();
     }
 
+    /// <summary>판 시작 때 되감기 횟수를 채운다. 진영별 모드는 핫시트(적 AI 끔)에서만 켠다.</summary>
+    void ResetRewindBudget()
+    {
+        _rewindBudget.Reset(SrpGameSettings.RewindLimit,
+            SrpGameSettings.RewindPerSideInHotseat && !_enemyAiEnabled);
+    }
+
+    /// <summary>지금 행동 중인 진영. 진영별 되감기 횟수의 표시와 판정에 쓴다.</summary>
+    int CurrentRewindOwner()
+    {
+        var current = _state != null ? GetUnit(_state.CurrentUnitId) : null;
+        return current != null ? current.owner : PlayerOwner;
+    }
+
+    /// <summary>진영별 모드에서 마지막 기록이 상대 진영의 행동이면 true. 상대 행동은 되감을 수 없다.</summary>
+    bool IsLastUndoOtherSide()
+    {
+        return _rewindBudget.PerOwner && _undo.Count > 0 && _undo.Peek().owner != CurrentRewindOwner();
+    }
+
+    /// <summary>
+    /// 지금 되감기를 할 수 있는가: 되돌릴 행동이 있고, 적 AI 차례가 아니고, 그 행동을 한 진영(공유 모드는 공유)의
+    /// 남은 횟수가 있다. 진영별 모드에서는 지금 행동 중인 진영의 행동만 되감는다.
+    /// </summary>
+    bool CanUndo()
+    {
+        if (_undo.Count == 0 || _phase == Phase.EnemyActing || IsLastUndoOtherSide())
+            return false;
+        return _rewindBudget.CanRewindFor(_undo.Peek().owner);
+    }
+
     // ── 게임 흐름 ────────────────────────────────────────────────────────────
+
+    /// <summary>로비의 이동 규칙 설정을 전투 상태에 복사한다. 상태에 들어 있어 되감기 스냅숏에도 함께 담긴다.</summary>
+    void ApplyMoveRuleSetting()
+    {
+        _state.MoveRule = SrpGameSettings.MoveRule != null
+            ? SrpGameSettings.MoveRule.Clone()
+            : SrpMoveRule.CreateDefault();
+    }
+
+    /// <summary>
+    /// HUD와 로그용 남은 이동 표시. 기존 방식은 남은 이동력, 짧은 이동/긴 이동은 남은 횟수와 두 거리.
+    /// </summary>
+    string DescribeMoveBudget(SrpUnitRuntime unit)
+    {
+        if (unit == null)
+            return string.Empty;
+        var rule = SrpBattleFlow.GetMoveRule(_state);
+        if (rule.IsLegacy)
+            return $"이동력 {_remainingMove}";
+        int left = SrpBattleFlow.GetMovesLeft(_state, unit);
+        return $"이동 {left}회 (짧게 {rule.ShortRange(unit)}/AP1, 길게 {rule.LongRange(unit)}/AP2)";
+    }
 
     void SeedBattleRandom()
     {
@@ -927,7 +1017,12 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         // 적 AI 행동은 되감기 대상이 아니다.
         if (_phase == Phase.EnemyActing)
             return;
-        _undo.Push(new UndoSnapshot { state = _state.Clone(), remainingMove = _remainingMove });
+        _undo.Push(new UndoSnapshot
+        {
+            state = _state.Clone(),
+            remainingMove = _remainingMove,
+            owner = CurrentRewindOwner(),
+        });
     }
 
     bool TryResolveOverwatchAgainst(SrpUnitRuntime target)
@@ -980,7 +1075,15 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
     void ISrpBattleFlowObserver.OnMoved(SrpUnitRuntime mover, int cost, bool disengaged)
     {
         string disengageHint = disengaged ? " (교전 이탈)" : string.Empty;
-        LogLine($"이동: {mover.displayName}({mover.id}) → ({mover.anchorX},{mover.anchorY}), 잔여 이동력 {_remainingMove}{disengageHint}");
+        if (SrpBattleFlow.GetMoveRule(_state).IsLegacy)
+        {
+            LogLine($"이동: {mover.displayName}({mover.id}) → ({mover.anchorX},{mover.anchorY}), 잔여 이동력 {_remainingMove}{disengageHint}");
+            return;
+        }
+        bool longMove = SrpBattleFlow.IsLongMove(_state, mover, cost);
+        string kind = longMove ? $"긴 이동(AP {SrpMoveRule.LongMoveApCost})" : $"짧은 이동(AP {SrpMoveRule.ShortMoveApCost})";
+        LogLine($"{kind}: {mover.displayName}({mover.id}) → ({mover.anchorX},{mover.anchorY}), 비용 {cost}, " +
+            $"남은 이동 {SrpBattleFlow.GetMovesLeft(_state, mover)}회{disengageHint}");
     }
 
     void ISrpBattleFlowObserver.OnAttackResolved(
@@ -1160,6 +1263,9 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
 
         int nextId = SrpTurnOrder.AdvanceToNextUnit(_state);
         var next = GetUnit(nextId);
+        // 진영별 되감기: 상대 진영의 활성화가 시작되면(행동 없이 끝나거나 그로기 회복으로 넘어가도) 그 전 기록을 버린다.
+        if (next != null && _undo.Count > 0 && _rewindBudget.CutsHistoryAt(_undo.Peek().owner, next.owner))
+            _undo.Clear();
         if (next == null || next.eliminated)
         {
             AdvanceToNextActivation();
@@ -1197,6 +1303,7 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         ClearUnitFeedbackObjects();
 
         _undo.Clear();
+        ResetRewindBudget();
         _log.Clear();
         _selectedId = null;
         _phase = Phase.Idle;
@@ -1205,6 +1312,7 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         _enemyAiToken++;
 
         _state = SrpBattleState.FromMap(map);
+        ApplyMoveRuleSetting();
         SeedBattleRandom();
         BuildGrid();
         if (frameCameraOnStart) FrameBoardCamera();
