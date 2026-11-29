@@ -1171,6 +1171,8 @@ public partial class SrpGameController
 
     void LogLine(string msg)
     {
+        if (TryBufferFogLog(msg))
+            return;
         string formatted = $"[{DateTime.Now:HH:mm:ss}] {msg}";
         _log.Add(formatted);
         bool trimmed = false;
@@ -1367,7 +1369,12 @@ public partial class SrpGameController
         int entryIndex = 0;
         var current = _state != null && _state.CurrentUnitId > 0 ? GetUnit(_state.CurrentUnitId) : null;
         if (current != null && !_gameOver)
-            ApplyTurnOrderIcon(_turnOrderIcons[entryIndex++], current, true);
+        {
+            if (IsHiddenFromViewer(current))
+                ApplyHiddenTurnOrderIcon(_turnOrderIcons[entryIndex++], current, true);
+            else
+                ApplyTurnOrderIcon(_turnOrderIcons[entryIndex++], current, true);
+        }
 
         if (_state != null && _state.RoundQueue != null && !_gameOver)
         {
@@ -1376,7 +1383,11 @@ public partial class SrpGameController
                 var unit = GetUnit(_state.RoundQueue[i]);
                 if (unit == null || unit.eliminated)
                     continue;
-                ApplyTurnOrderIcon(_turnOrderIcons[entryIndex++], unit, false);
+                // 안개(12차): 보이지 않는 적은 순서 자리에 "?"로 둔다.
+                if (IsHiddenFromViewer(unit))
+                    ApplyHiddenTurnOrderIcon(_turnOrderIcons[entryIndex++], unit, false);
+                else
+                    ApplyTurnOrderIcon(_turnOrderIcons[entryIndex++], unit, false);
             }
         }
 
@@ -1601,7 +1612,8 @@ public partial class SrpGameController
             unit = GetUnit(_selectedId.Value);
         if (unit == null && _state != null && _state.CurrentUnitId > 0)
             unit = GetUnit(_state.CurrentUnitId);
-        return unit;
+        // 안개(12차): 보이지 않는 적의 정보 카드는 보여 주지 않는다.
+        return IsHiddenFromViewer(unit) ? null : unit;
     }
 
     void UpdateActiveUnitCard(SrpUnitRuntime unit)
@@ -1871,6 +1883,8 @@ public partial class SrpGameController
     {
         if (unit == null)
             return "-";
+        if (IsHiddenFromViewer(unit))
+            return $"? (보이지 않는 적) | P{unit.owner}";
         return $"{unit.displayName}({unit.id}) | P{unit.owner} | {unit.weaponClass} | SPD {unit.speed}";
     }
 
@@ -1989,9 +2003,13 @@ public partial class SrpGameController
         if (_state == null)
             return null;
         if (_hoverUnitId > 0)
-            return GetUnit(_hoverUnitId);
+        {
+            // 안개(12차): 마우스를 올린 뒤 시야 밖으로 나간 적은 보여 주지 않는다.
+            var hovered = GetUnit(_hoverUnitId);
+            return IsHiddenFromViewer(hovered) ? null : hovered;
+        }
         if (_hoverTileX >= 0 && _hoverTileY >= 0)
-            return _state.GetOccupant(_hoverTileX, _hoverTileY);
+            return GetShownOccupant(_hoverTileX, _hoverTileY);
         return null;
     }
 
@@ -2133,7 +2151,8 @@ public partial class SrpGameController
         if (_hoverTileX < 0 || _hoverTileY < 0 || !_skillTargetTiles.Contains(new Vector2Int(_hoverTileX, _hoverTileY)))
             return "현재 타일은 선택 가능한 스킬 대상이 아닙니다.";
 
-        var clone = _state.CloneForPreview();
+        // 안개(12차): 범위 스킬 예상에 보이지 않는 적을 넣지 않는다.
+        var clone = GetFogViewState(_state.CloneForPreview());
         var cloneCaster = clone.FindUnitById(active.id);
         if (cloneCaster == null)
             return string.Empty;

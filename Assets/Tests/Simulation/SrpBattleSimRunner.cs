@@ -14,6 +14,8 @@ public struct SrpBattleSimConfig
     public SrpSimThresholdConfig thresholds;
     /// <summary>이동 규칙. null이면 전투 상태의 기본 규칙(짧은 이동/긴 이동)을 쓴다. 기존 방식과 비교할 때 넣는다.</summary>
     public SrpMoveRule moveRule;
+    /// <summary>전장의 안개(12차). null이면 끔(기존 동작). 켠 수치는 임계치 테스트가 아니라 측정용으로만 잰다.</summary>
+    public SrpFogRule fogRule;
 }
 
 public struct SrpSingleBattleResult
@@ -60,6 +62,8 @@ public static class SrpBattleSimRunner
         var baseState = SrpBattleState.FromMap(map);
         if (config.moveRule != null)
             baseState.MoveRule = config.moveRule.Clone();
+        if (config.fogRule != null)
+            baseState.FogRule = config.fogRule.Clone();
         var metrics = new SrpSimMetrics
         {
             totalTrials = Mathf.Max(1, config.trials),

@@ -122,6 +122,7 @@ public static class SrpBattleFlow
         }
         SrpTurnOrder.ResetRoundResources(state);
         state.RebuildEngagements();
+        SrpVisibility.RefreshMemory(state);
     }
 
     /// <summary>
@@ -151,6 +152,7 @@ public static class SrpBattleFlow
         unit.hasAttackedThisActivation = false;
         unit.hasUsedSkillThisActivation = false;
         unit.hasReloadedThisActivation = false;
+        SrpVisibility.RefreshMemory(state);
         return Mathf.Max(0, unit.moveRange);
     }
 
@@ -277,6 +279,8 @@ public static class SrpBattleFlow
         mover.anchorY = y;
         mover.ClearCover();
         state.RebuildEngagements();
+        // 안개(12차): 도착하는 순간 보이는 것을 기억에 남긴다. 반응 사격 뒤에 한 번 더 갱신한다.
+        SrpVisibility.RefreshMemory(state);
         result.disengaged = wasEngaged && !state.IsUnitEngaged(mover.id);
         mover.actionPoints = Mathf.Max(0, mover.actionPoints - result.apCost);
         mover.hasMovedThisActivation = true;
@@ -291,6 +295,7 @@ public static class SrpBattleFlow
         result.moverDied = result.opportunity.targetDied || result.overwatch.targetDied;
         result.activationEnded = result.moverDied || mover.eliminated || mover.IsPgBroken
             || (result.longMove && GetMoveRule(state).endActivationAfterLongMove);
+        SrpVisibility.RefreshMemory(state);
         return result;
     }
 
@@ -330,6 +335,7 @@ public static class SrpBattleFlow
 
         result.overwatch = ResolveOverwatchAgainst(state, attacker, observer);
         result.attackerDied = result.overwatch.targetDied;
+        SrpVisibility.RefreshMemory(state);
         result.activationEnded = result.attackerDied
             || attacker.eliminated
             || attacker.actionPoints <= 0
@@ -374,6 +380,8 @@ public static class SrpBattleFlow
 
         result.overwatch = ResolveOverwatchAgainst(state, caster, observer);
         result.casterDied = result.overwatch.targetDied;
+        // 밀치기 등 스킬로 유닛이 움직였을 수 있다.
+        SrpVisibility.RefreshMemory(state);
         result.activationEnded = result.casterDied
             || caster.eliminated
             || data.endsActivation

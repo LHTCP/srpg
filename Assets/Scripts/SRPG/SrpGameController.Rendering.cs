@@ -335,7 +335,7 @@ public partial class SrpGameController
 
     void SetParryTelegraphForUnit(SrpUnitRuntime unit)
     {
-        if (unit == null)
+        if (unit == null || IsHiddenFromViewer(unit))
             return;
         foreach (var off in unit.footprintOffsets)
             SetOverlayTile(OverlayParryTelegraph, unit.anchorX + off.x, unit.anchorY + off.y, new Color(0.15f, 0.95f, 1f));
@@ -410,6 +410,7 @@ public partial class SrpGameController
             if (ShouldTintTileLayer(layer) && _tileOverlayLayers.TryGetValue(layer, out var map) && map.TryGetValue(idx, out var tint))
                 final = Color.Lerp(final, tint, 0.45f);
         }
+        final = ApplyFogToTileColor(x, y, final);
         ApplyColor(_tileRenderers[x, y], final);
     }
 
@@ -745,6 +746,7 @@ public partial class SrpGameController
 
     void RefreshUnitViews()
     {
+        RefreshFogView();
         var keep = new HashSet<int>();
         foreach (var u in _state.Units)
         {
@@ -758,6 +760,8 @@ public partial class SrpGameController
                 _unitObjs[u.id] = go;
             }
 
+            // 안개(12차): 보는 진영에게 보이지 않는 적은 숨긴다(콜라이더도 꺼져 마우스로 고를 수 없다).
+            go.SetActive(!IsHiddenFromViewer(u));
             go.transform.position = GetUnitWorldCenter(u) + Vector3.up * 0.08f;
             go.transform.rotation = GetFacingRotation(u.facing);
             float sc = u.HasTag(SrpUnitTags.Large) ? 0.88f : 0.72f;
@@ -886,7 +890,7 @@ public partial class SrpGameController
         var keep = new HashSet<int>();
         foreach (var unit in _state.Units)
         {
-            if (unit == null || unit.eliminated)
+            if (unit == null || unit.eliminated || IsHiddenFromViewer(unit))
                 continue;
             keep.Add(unit.id);
             if (!_unitFacingArrows.TryGetValue(unit.id, out var arrow) || arrow == null)
@@ -930,7 +934,7 @@ public partial class SrpGameController
     {
         if (ring == null)
             ring = CreateUnitRing(name, color);
-        if (unit == null || unit.eliminated)
+        if (unit == null || unit.eliminated || IsHiddenFromViewer(unit))
         {
             ring.SetActive(false);
             return;
@@ -1054,7 +1058,7 @@ public partial class SrpGameController
         var keep = new HashSet<int>();
         foreach (var unit in _state.Units)
         {
-            if (unit == null || unit.eliminated)
+            if (unit == null || unit.eliminated || IsHiddenFromViewer(unit))
                 continue;
             keep.Add(unit.id);
 
@@ -1104,7 +1108,7 @@ public partial class SrpGameController
 
     void SpawnWorldFeedback(SrpUnitRuntime unit, string text, Color color)
     {
-        if (unit == null || unit.eliminated || string.IsNullOrEmpty(text))
+        if (unit == null || unit.eliminated || string.IsNullOrEmpty(text) || IsHiddenFromViewer(unit))
             return;
 
         EnsureUnitFeedbackRoot();

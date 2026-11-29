@@ -40,6 +40,28 @@ public static class SrpGameSettings
     public static SrpMoveRule MoveRule = SrpMoveRule.CreateDefault();
 
     /// <summary>
+    /// 전장의 안개(12차). 기본은 끔이다: 안개 표시를 화면에서 확인하기 전이라 첫 버전은 끄고, 확인한 뒤 기본값을 정한다.
+    /// 로비의 "안개" 버튼으로 바꾼다. 켜면 진영마다 자기 유닛의 시야(<see cref="FogSightRange"/>) 안만 보인다.
+    /// </summary>
+    public static bool FogEnabled = false;
+
+    /// <summary>안개 시야 거리(체비셰프 칸 수). 모든 유닛이 같은 값을 쓴다. 기본 7(근거는 <see cref="SrpFogRule.DefaultSightRange"/>).</summary>
+    public static int FogSightRange = SrpFogRule.DefaultSightRange;
+
+    /// <summary>
+    /// 핫시트(적 AI 끔)에서도 안개를 쓸지. 기본 false: 한 화면을 두 사람이 보므로 차례를 넘길 때 화면을 가리지 않으면 의미가 없다.
+    /// true면 지금 행동하는 진영의 시야로 그린다(화면 가리기는 하지 않는다).
+    /// </summary>
+    public static bool FogInHotseat = false;
+
+    /// <summary>이번 전투에 쓸 안개 설정. 안개가 꺼져 있거나 핫시트인데 <see cref="FogInHotseat"/>가 꺼져 있으면 끈 규칙이다.</summary>
+    public static SrpFogRule BuildFogRule()
+    {
+        bool enabled = FogEnabled && (EnemyAiEnabled || FogInHotseat);
+        return new SrpFogRule { enabled = enabled, sightRange = FogSightRange };
+    }
+
+    /// <summary>
     /// 전투 난수(회피 판정) 시드. null이면 전투를 시작할 때마다 시각 기반 시드를 쓴다.
     /// 테스트처럼 결과를 재현해야 할 때만 값을 넣는다.
     /// </summary>
