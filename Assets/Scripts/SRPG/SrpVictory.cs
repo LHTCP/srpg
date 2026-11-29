@@ -70,6 +70,63 @@ public interface ISrpVictoryProgressCondition : ISrpVictoryCondition
     string DescribeProgress(SrpBattleState state, SrpVictoryConditionData data, int owner, int progress);
 }
 
+/// <summary>적 AI 판단 힌트의 종류. 모두 "힌트의 진영(owner)에 대해 조건이 언제 성립하는가"를 적는다.</summary>
+public enum SrpVictoryAiHintKind
+{
+    /// <summary>시간이 지나면 성립한다(N라운드 버티기, 제한 라운드).</summary>
+    SurviveRounds,
+    /// <summary>그 진영의 대상 유닛(targetId)이 (x, y) 칸에 서면 성립한다.</summary>
+    ReachTile,
+    /// <summary>그 진영이 (x, y) 중심 radius칸 거점을 혼자 점유하면(라운드마다 쌓이더라도) 성립에 가까워진다.</summary>
+    HoldZone,
+    /// <summary>그 진영이 대상 유닛(targetId)을 모두 잃으면 성립한다. 패배 조건 목록에 놓이면 "보호할 유닛"이다.</summary>
+    LoseUnits,
+    /// <summary>그 진영의 상대가 대상 유닛(targetId)을 모두 잃으면 성립한다. 승리 조건 목록에 놓이면 "처치할 유닛"이다.</summary>
+    DefeatUnits,
+}
+
+/// <summary>
+/// 적 AI가 조건을 공략·방어할 때 쓰는 힌트 하나. 판정(IsMet)과 별개로, AI가 이미 아는 판단
+/// (목표 칸 도달·거점 점유, 핵심 유닛 보호·처치, 버티기·서두르기)에 연결할 수 있는 형태로만 적는다.
+/// 이 힌트가 승리인지 패배인지는 조건이 놓인 목록이 정한다(ISrpVictoryCondition과 같다).
+/// </summary>
+public struct SrpVictoryAiHint
+{
+    public SrpVictoryAiHintKind kind;
+    /// <summary>힌트가 적용되는 진영. -1이면 모든 진영. 내장 조건은 조건 데이터의 owner를 그대로 쓴다.</summary>
+    public int owner;
+    public int x;
+    public int y;
+    /// <summary>HoldZone의 반경(중심에서 radius칸 이내, 대각선 포함).</summary>
+    public int radius;
+    /// <summary>ReachTile, LoseUnits, DefeatUnits의 대상 유닛. 규칙은 SrpVictoryConditionTypes.MatchesUnit과 같다.</summary>
+    public string targetId;
+
+    /// <summary>(x, y)가 HoldZone 힌트의 거점 안인가.</summary>
+    public bool IsInZone(int tileX, int tileY)
+    {
+        int r = Mathf.Max(0, radius);
+        return Mathf.Abs(tileX - x) <= r && Mathf.Abs(tileY - y) <= r;
+    }
+
+    /// <summary>거점까지의 직선(맨해튼) 거리. 안이면 0.</summary>
+    public int DistanceToZone(int tileX, int tileY)
+    {
+        int r = Mathf.Max(0, radius);
+        return Mathf.Max(0, Mathf.Abs(tileX - x) - r) + Mathf.Max(0, Mathf.Abs(tileY - y) - r);
+    }
+}
+
+/// <summary>
+/// (선택) 적 AI 판단 힌트를 내보내는 조건. ISrpVictoryCondition과 함께 구현하면 적 AI가 맵에 추가한 조건도
+/// 최소한으로 공략·방어한다. 구현하지 않은 조건은 AI가 판단에 쓰지 않는다(판정은 그대로 한다).
+/// </summary>
+public interface ISrpVictoryAiHintSource
+{
+    /// <summary>이 조건 항목(data)의 힌트를 hints에 더한다. 해당 사항이 없으면 아무것도 더하지 않는다.</summary>
+    void CollectAiHints(SrpBattleState state, SrpVictoryConditionData data, List<SrpVictoryAiHint> hints);
+}
+
 /// <summary>내장 추가 조건의 type 이름과 대상 지정 규칙.</summary>
 public static class SrpVictoryConditionTypes
 {
@@ -189,6 +246,20 @@ public static class SrpVictory
     public static bool IsRegistered(string type)
     {
         return !string.IsNullOrEmpty(type) && Registered.ContainsKey(type);
+    }
+
+    /// <summary>
+    /// 조건 항목의 적 AI 판단 힌트를 hints에 더한다. 등록되지 않았거나 힌트를 내보내지 않는 조건이면 false.
+    /// </summary>
+    public static bool CollectAiHints(SrpBattleState state, SrpVictoryConditionData data, List<SrpVictoryAiHint> hints)
+    {
+        if (data == null || hints == null || string.IsNullOrEmpty(data.type))
+            return false;
+        if (!Registered.TryGetValue(data.type, out var condition) || !(condition is ISrpVictoryAiHintSource source))
+            return false;
+        int before = hints.Count;
+        source.CollectAiHints(state, data, hints);
+        return hints.Count > before;
     }
 
     public static SrpVictoryResult Evaluate(SrpBattleState state)
@@ -616,7 +687,7 @@ public static class SrpVictory
     /// N라운드 버티기: value 라운드가 끝날 때까지 살아남은 진영에 성립한다.
     /// 승리 목록에 넣으면 "버티면 승리", 패배 목록에 넣으면 "그때까지 이기지 못하면 패배"(제한 라운드)가 된다.
     /// </summary>
-    sealed class SurviveRoundsCondition : ISrpVictoryCondition
+    sealed class SurviveRoundsCondition : ISrpVictoryCondition, ISrpVictoryAiHintSource
     {
         public string Type { get { return SrpVictoryConditionTypes.SurviveRounds; } }
 
@@ -632,10 +703,15 @@ public static class SrpVictory
         {
             return state.CompletedRounds >= Mathf.Max(1, data.value);
         }
+
+        public void CollectAiHints(SrpBattleState state, SrpVictoryConditionData data, List<SrpVictoryAiHint> hints)
+        {
+            hints.Add(new SrpVictoryAiHint { kind = SrpVictoryAiHintKind.SurviveRounds, owner = data.owner });
+        }
     }
 
     /// <summary>특정 칸 도달·탈출: 대상 유닛(targetId)이 (x, y) 칸에 서 있는 진영에 성립한다.</summary>
-    sealed class ReachTileCondition : ISrpVictoryCondition
+    sealed class ReachTileCondition : ISrpVictoryCondition, ISrpVictoryAiHintSource
     {
         public string Type { get { return SrpVictoryConditionTypes.ReachTile; } }
 
@@ -655,13 +731,21 @@ public static class SrpVictory
                 && occupant.owner == owner
                 && SrpVictoryConditionTypes.MatchesUnit(occupant, data.targetId);
         }
+
+        public void CollectAiHints(SrpBattleState state, SrpVictoryConditionData data, List<SrpVictoryAiHint> hints)
+        {
+            hints.Add(new SrpVictoryAiHint
+            {
+                kind = SrpVictoryAiHintKind.ReachTile, owner = data.owner, x = data.x, y = data.y, targetId = data.targetId,
+            });
+        }
     }
 
     /// <summary>
     /// 특정 유닛 상실: 대상 유닛(targetId)이 있던 진영이 그 유닛을 모두 잃으면 성립한다.
     /// 패배 목록에 넣으면 "특정 유닛 보호"가 된다. targetId가 비어 있으면 전멸과 같아 쓰지 않는다.
     /// </summary>
-    sealed class UnitLostCondition : ISrpVictoryCondition
+    sealed class UnitLostCondition : ISrpVictoryCondition, ISrpVictoryAiHintSource
     {
         public string Type { get { return SrpVictoryConditionTypes.UnitLost; } }
 
@@ -677,13 +761,21 @@ public static class SrpVictory
         {
             return !string.IsNullOrEmpty(data.targetId) && HasLostAllUnits(state, owner, data.targetId);
         }
+
+        public void CollectAiHints(SrpBattleState state, SrpVictoryConditionData data, List<SrpVictoryAiHint> hints)
+        {
+            // 대상이 비어 있으면 전멸과 같아 판정에도 쓰지 않는다.
+            if (string.IsNullOrEmpty(data.targetId))
+                return;
+            hints.Add(new SrpVictoryAiHint { kind = SrpVictoryAiHintKind.LoseUnits, owner = data.owner, targetId = data.targetId });
+        }
     }
 
     /// <summary>
     /// 거점 N라운드 유지: 라운드가 끝날 때 거점 안에 자기 유닛이 있고 적 유닛이 없으면 진행도가 1 오르고, 아니면 0으로 돌아간다.
     /// 진행도가 value에 닿은 진영에 성립한다.
     /// </summary>
-    sealed class HoldPointCondition : ISrpVictoryProgressCondition
+    sealed class HoldPointCondition : ISrpVictoryProgressCondition, ISrpVictoryAiHintSource
     {
         public string Type { get { return SrpVictoryConditionTypes.HoldPoint; } }
 
@@ -696,6 +788,14 @@ public static class SrpVictory
         public bool IsMet(SrpBattleState state, SrpVictoryConditionData data, int owner, int progress)
         {
             return progress >= Mathf.Max(1, data.value);
+        }
+
+        public void CollectAiHints(SrpBattleState state, SrpVictoryConditionData data, List<SrpVictoryAiHint> hints)
+        {
+            hints.Add(new SrpVictoryAiHint
+            {
+                kind = SrpVictoryAiHintKind.HoldZone, owner = data.owner, x = data.x, y = data.y, radius = data.radius,
+            });
         }
 
         public int UpdateProgress(SrpBattleState state, SrpVictoryConditionData data, int owner, int previous)
