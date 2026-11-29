@@ -152,6 +152,8 @@ public static class SrpCombatResolver
     {
         if (state == null || attacker == null || defender == null)
             return false;
+        if (!GetCombatTuning(state).parryEnabled)
+            return false;
         if (attacker.eliminated || defender.eliminated || attacker.owner == defender.owner)
             return false;
         if (!defender.HasTag(SrpUnitTags.ParryUser) || defender.reactionPoints <= 0 || defender.IsPgBroken)
@@ -225,7 +227,7 @@ public static class SrpCombatResolver
             rawDamageToHp = hpDamage,
             rawDamageToPg = pgDamage,
         };
-        ApplyDirectionalVulnerability(attacker, defender, ref hpDamage, ref pgDamage);
+        ApplyDirectionalVulnerability(state, attacker, defender, ref hpDamage, ref pgDamage);
         ApplyStanceGrd(defender, ref pgDamage, ref outcome);
         ApplySustainedDefenseBuffers(state, defender, ref hpDamage, ref pgDamage, ref outcome);
         var skillCoverKind = attacker != null && attacker.weaponClass == SrpWeaponClass.Firearm
@@ -265,7 +267,7 @@ public static class SrpCombatResolver
             GetBaseBasicAttackDamage(attackKind, attacker, out hpDamage, out pgDamage);
             o.rawDamageToHp = hpDamage;
             o.rawDamageToPg = pgDamage;
-            ApplyDirectionalVulnerability(attacker, defender, ref hpDamage, ref pgDamage);
+            ApplyDirectionalVulnerability(state, attacker, defender, ref hpDamage, ref pgDamage);
             ApplyStanceGrd(defender, ref pgDamage, ref o);
             ApplySustainedDefenseBuffers(state, defender, ref hpDamage, ref pgDamage, ref o);
             ApplyCoverBuffer(state, attacker, defender, attackKind, ref hpDamage, ref pgDamage, ref o);
@@ -681,6 +683,8 @@ public static class SrpCombatResolver
     {
         if (state == null || attacker == null || defender == null)
             return false;
+        if (!GetCombatTuning(state).dodgeEnabled)
+            return false;
         if (attacker.eliminated || defender.eliminated || attacker.owner == defender.owner)
             return false;
         if (defender.stance != SrpStance.Aggressive || defender.reactionPoints <= 0 || defender.IsPgBroken)
@@ -690,17 +694,25 @@ public static class SrpCombatResolver
         return state.ChebyshevAnchor(attacker, defender) > 1;
     }
 
-    /// <summary>회피의 기준 성공률(%). 정면에서, 속도가 같은 상대에게 받는 공격의 성공률이다.</summary>
+    /// <summary>회피의 기준 성공률(%) 기본값. 정면에서, 속도가 같은 상대에게 받는 공격의 성공률이다. 전투마다의 값은 SrpCombatTuning에 있다.</summary>
     public static int DodgeChancePercent => DodgeSuccessChancePercent;
+
+    static readonly SrpCombatTuning DefaultCombatTuning = SrpCombatTuning.CreateDefault();
+
+    /// <summary>전투 상태의 전투 반응 규칙. 상태나 값이 없으면 기본값(기존 동작)이다.</summary>
+    public static SrpCombatTuning GetCombatTuning(SrpBattleState state)
+    {
+        return state != null && state.CombatTuning != null ? state.CombatTuning : DefaultCombatTuning;
+    }
 
     /// <summary>
     /// attacker의 공격을 defender가 회피할 확률(%). 실제 판정과 HUD 예상 표시가 같이 쓴다.
-    /// 기준 성공률에서 측면 공격은 -15, 후면 공격은 -30을 하고, 속도 차이(방어자 - 공격자) 1마다 2를 더한 뒤
+    /// 기준 성공률(SrpCombatTuning, 기본 50)에서 측면 공격은 -15, 후면 공격은 -30을 하고, 속도 차이(방어자 - 공격자) 1마다 2를 더한 뒤
     /// 10~80 안으로 자른다. 회피를 시도할 수 있는지는 CanDefenderDodge가 따로 본다.
     /// </summary>
     public static int GetDodgeChancePercent(SrpBattleState state, SrpUnitRuntime attacker, SrpUnitRuntime defender)
     {
-        int chance = DodgeSuccessChancePercent;
+        int chance = GetCombatTuning(state).DodgeBaseChancePercent;
         if (attacker == null || defender == null)
             return chance;
 
@@ -722,12 +734,15 @@ public static class SrpCombatResolver
     }
 
     static void ApplyDirectionalVulnerability(
+        SrpBattleState state,
         SrpUnitRuntime attacker,
         SrpUnitRuntime defender,
         ref int hpDamage,
         ref int pgDamage)
     {
         if (attacker == null || defender == null)
+            return;
+        if (!GetCombatTuning(state).directionalBonusEnabled)
             return;
         if (attacker.anchorX == defender.anchorX && attacker.anchorY == defender.anchorY)
             return;

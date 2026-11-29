@@ -20,6 +20,7 @@
 | [project/cicd-runbook.md](project/cicd-runbook.md) | CI/CD 테스트·빌드·배포 실패 대응 Runbook |
 | [project/unity-test-suites.md](project/unity-test-suites.md) | Unity 테스트 묶음·카테고리·최소 smoke 실행 기준 |
 | [project/logic-tests.md](project/logic-tests.md) | Unity 없이 .NET으로 하는 검증: 전투 로직 테스트(PR CI 포함), 어셈블리별 컴파일 확인(로컬 전용) |
+| [project/web-editor.md](project/web-editor.md) | 브라우저용 게임 데이터 에디터(설정·캐릭터·스킬·맵 JSON) 사용법 |
 | [project/pc-demo-packaging.md](project/pc-demo-packaging.md) | Windows PC 데모 zip 패키징 구조·파일명·smoke test 기준 |
 | [project/itchio-deployment-research.md](project/itchio-deployment-research.md) | itch.io 게시·임베드 방식 조사와 채널·버전 원칙 |
 | [project/itchio-manual-publishing-checklist.md](project/itchio-manual-publishing-checklist.md) | itch.io 수동 게시 체크리스트와 게시 기록 템플릿 |
@@ -56,6 +57,7 @@
 | [lfs-free-ci-research.md](project/lfs-free-ci-research.md) | LFS 없이 EditMode 테스트/빌드가 가능한지 조사, 잠정 추천안과 남은 검증 |
 | [documentation-standards.md](project/documentation-standards.md) | 문서 전용 폴더 구조·작성 규칙 |
 | [webgl-deployment-research.md](project/webgl-deployment-research.md) | WebGL 배포 대상 비교와 추천안 |
+| [web-editor.md](project/web-editor.md) | 웹 데이터 에디터(`tools/web-editor`): 여는 법, 파일 위치, 탭별 기능, 기본 데이터 갱신 |
 
 프로젝트 스크립트:
 
