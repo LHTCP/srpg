@@ -171,7 +171,8 @@ public static class SrpEnemyAi
 
     // 안개 속 탐색(12차, 기획 미정이라 추천값). 근거는 SRPG_IMPLEMENTATION_DECISIONS.md "12차" 절.
     // 아는 적(보이는 적, 마지막으로 본 위치)이 없고 승리 목표 쪽으로도 갈 데가 없으면 상대 시작 위치 중심 쪽으로 다가간다.
-    // 그 중심에서 이 거리(체비셰프) 안이면 도착한 것으로 보고, 경로로 닿는 가장 가까운 보이지 않는 칸으로 간다.
+    // 그 중심 칸을 이미 본 적이 있거나 이 거리(체비셰프) 안이면 다녀온 것으로 보고, 경로로 닿는 가장 가까운
+    // 본 적 없는 칸(없으면 지금 보이지 않는 칸)으로 간다.
     const int ExploreArriveDistance = 2;
     // 탐색 이동은 짧은 이동 거리까지만 쓴다. 긴 이동(AP 2)은 활성화를 끝내 적을 찾아도 쏘지 못하기 때문이다.
     const bool ExploreWithShortMoveOnly = true;
@@ -395,7 +396,8 @@ public static class SrpEnemyAi
     }
 
     /// <summary>
-    /// 탐색 이동: 상대 시작 위치 중심 쪽으로, 이미 거기 닿았으면 경로로 닿는 가장 가까운 보이지 않는 칸 쪽으로 최단 경로를 따라 간다.
+    /// 탐색 이동: 상대 시작 위치 중심 쪽으로, 그 칸을 이미 봤거나 닿았으면 경로로 닿는 가장 가까운 본 적 없는 칸
+    /// (모두 봤으면 지금 보이지 않는 칸) 쪽으로 최단 경로를 따라 간다. 본 적 있는 칸은 진영 기억에 남아 왕복하지 않는다.
     /// 자리를 지키는 유닛, 시간이 자기 편인 진영, 거점 안의 유닛은 탐색하지 않는다.
     /// </summary>
     static bool TryPickExploreMove(Situation s, int moveReach, out int x, out int y)
@@ -437,7 +439,8 @@ public static class SrpEnemyAi
         var actor = s.actor;
         goal = default;
 
-        // 1) 가장 가까운 상대 시작 위치 중심(아직 닿지 않은 것).
+        // 1) 가장 가까운 상대 시작 위치 중심(아직 보지도 닿지도 않은 것).
+        var memory = state.FogMemory;
         bool hasTarget = false;
         var target = default(Vector2Int);
         int targetDist = int.MaxValue;
@@ -447,6 +450,8 @@ public static class SrpEnemyAi
                 continue;
             int dist = Mathf.Max(Mathf.Abs(center.x - actor.anchorX), Mathf.Abs(center.y - actor.anchorY));
             if (dist <= ExploreArriveDistance || dist >= targetDist)
+                continue;
+            if (state.InBounds(center.x, center.y) && memory.HasSeenTile(actor.owner, state.Index(center.x, center.y)))
                 continue;
             hasTarget = true;
             target = center;
@@ -470,22 +475,28 @@ public static class SrpEnemyAi
             return true;
         }
 
-        // 2) 경로로 닿는 가장 가까운 보이지 않는 칸.
+        // 2) 경로로 닿는 가장 가까운 본 적 없는 칸, 3) 모두 봤으면 지금 보이지 않는 칸.
         var visible = SrpVisibility.ComputeVisibleTiles(state, actor.owner);
-        int nearest = int.MaxValue;
-        bool found = false;
-        foreach (var kv in pathCosts)
+        for (int pass = 0; pass < 2; pass++)
         {
-            if (visible[state.Index(kv.Key.x, kv.Key.y)])
-                continue;
-            if (kv.Value < nearest || (kv.Value == nearest && IsEarlierTile(kv.Key, goal.x, goal.y)))
+            int nearest = int.MaxValue;
+            bool found = false;
+            foreach (var kv in pathCosts)
             {
-                nearest = kv.Value;
-                goal = kv.Key;
-                found = true;
+                int index = state.Index(kv.Key.x, kv.Key.y);
+                if (visible[index] || (pass == 0 && memory.HasSeenTile(actor.owner, index)))
+                    continue;
+                if (kv.Value < nearest || (kv.Value == nearest && IsEarlierTile(kv.Key, goal.x, goal.y)))
+                {
+                    nearest = kv.Value;
+                    goal = kv.Key;
+                    found = true;
+                }
             }
+            if (found)
+                return true;
         }
-        return found;
+        return false;
     }
 
     static bool HasEnemyUnit(SrpBattleState state, int owner)

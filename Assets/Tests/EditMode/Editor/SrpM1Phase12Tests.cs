@@ -379,6 +379,31 @@ public class SrpM1Phase12Tests
         Assert.That(action.x, Is.EqualTo(5));
     }
 
+    [TestCase(TestName = "안개: 탐색은 여러 활성화에 걸쳐 이미 본 곳(상대 시작 위치)으로 되돌아가지 않는다")]
+    public void FogAi_ExplorationDoesNotOscillate()
+    {
+        // PR #113 리뷰: 도착 판정을 지금 거리로만 하면, 보이지 않는 칸으로 나간 뒤 다음 활성화에 시작 위치로 되돌아왔다.
+        var state = CreateState(14, 5, sight: 2);
+        var actor = AddUnit(state, id: 1, owner: 1, x: 2, y: 2, attackPower: 6, moveRange: 3);
+        var enemy = AddUnit(state, id: 2, owner: 0, x: 1, y: 2);
+        SrpVisibility.RecordStartCenters(state);
+        enemy.anchorX = 13;
+        enemy.anchorY = 4;
+
+        int previousX = actor.anchorX;
+        for (int activation = 0; activation < 3; activation++)
+        {
+            actor.actionPoints = actor.maxActionPoints;
+            int remaining = SrpBattleFlow.BeginActivation(state, actor, null);
+            var action = SrpEnemyAi.Decide(state, actor, remaining, false);
+            Assert.That(action.type, Is.EqualTo(SrpEnemyAiActionType.Move), $"활성화 {activation + 1}");
+            var step = SrpBattleFlow.ExecuteAiAction(state, actor, action, ref remaining, null);
+            Assert.That(step.executed, Is.True);
+            Assert.That(actor.anchorX, Is.GreaterThan(previousX), $"활성화 {activation + 1}에서 되돌아갔습니다({actor.anchorX},{actor.anchorY})");
+            previousX = actor.anchorX;
+        }
+    }
+
     [TestCase(TestName = "안개 켬: AI 시뮬레이션이 끝까지 돌고 같은 시드면 같은 결과다")]
     public void FogOn_SimulationRunsDeterministically()
     {

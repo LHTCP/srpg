@@ -59,6 +59,8 @@ public sealed class SrpFogMemory
 {
     readonly Dictionary<int, Dictionary<int, SrpLastSeen>> _lastSeen = new Dictionary<int, Dictionary<int, SrpLastSeen>>();
     readonly Dictionary<int, Vector2Int> _startCenters = new Dictionary<int, Vector2Int>();
+    // 진영별로 한 번이라도 본 칸(Index 순). 탐색이 이미 본 곳으로 되돌아가지 않게 한다.
+    readonly Dictionary<int, bool[]> _seenTiles = new Dictionary<int, bool[]>();
 
     /// <summary>승리 조건이 가리키는 칸(항상 보이는 칸). 전투 중 바뀌지 않으므로 복제본과 같이 쓴다.</summary>
     internal bool[] alwaysVisible;
@@ -96,6 +98,26 @@ public sealed class SrpFogMemory
         return _lastSeen.TryGetValue(owner, out var map) && map.Remove(unitId);
     }
 
+    /// <summary>owner 진영이 이 칸(Index)을 한 번이라도 본 적이 있는가(지금 보이는지는 따로 본다).</summary>
+    public bool HasSeenTile(int owner, int index)
+    {
+        return _seenTiles.TryGetValue(owner, out var seen) && index >= 0 && index < seen.Length && seen[index];
+    }
+
+    /// <summary>지금 보이는 칸을 본 적 있는 칸에 더한다.</summary>
+    public void MarkSeen(int owner, bool[] visible)
+    {
+        if (visible == null)
+            return;
+        if (!_seenTiles.TryGetValue(owner, out var seen) || seen.Length != visible.Length)
+        {
+            seen = new bool[visible.Length];
+            _seenTiles[owner] = seen;
+        }
+        for (int i = 0; i < visible.Length; i++)
+            seen[i] |= visible[i];
+    }
+
     /// <summary>진영의 시작 위치 중심(전투 시작 때 유닛 앵커 평균). 정보가 없는 AI의 탐색 목표로 쓴다.</summary>
     public bool TryGetStartCenter(int owner, out Vector2Int center)
     {
@@ -114,6 +136,8 @@ public sealed class SrpFogMemory
             copy._lastSeen[kv.Key] = new Dictionary<int, SrpLastSeen>(kv.Value);
         foreach (var kv in _startCenters)
             copy._startCenters[kv.Key] = kv.Value;
+        foreach (var kv in _seenTiles)
+            copy._seenTiles[kv.Key] = (bool[])kv.Value.Clone();
         return copy;
     }
 }
@@ -230,7 +254,7 @@ public static class SrpVisibility
     /// <summary>
     /// 진영별 기억을 지금 상태에 맞게 갱신한다. 안개가 꺼져 있으면 아무것도 하지 않는다.
     /// 보이는 적은 위치를 기록하고, 기억한 칸이 지금 보이는데 그 적이 거기 없으면(보이지 않으면) 기억을 지운다.
-    /// 쓰러진 적의 기억도 지운다. 전투 진행(SrpBattleFlow)이 행동마다 부른다.
+    /// 쓰러진 적의 기억도 지운다. 지금 보이는 칸은 "본 적 있는 칸"에 더한다. 전투 진행(SrpBattleFlow)이 행동마다 부른다.
     /// </summary>
     public static void RefreshMemory(SrpBattleState state)
     {
@@ -243,6 +267,7 @@ public static class SrpVisibility
         foreach (int owner in CollectOwners(state))
         {
             var visible = ComputeVisibleTiles(state, owner);
+            memory.MarkSeen(owner, visible);
             foreach (var unit in state.Units)
             {
                 if (unit == null || unit.owner == owner)

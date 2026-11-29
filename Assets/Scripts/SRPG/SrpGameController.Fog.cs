@@ -171,14 +171,23 @@ public partial class SrpGameController
 
     void EndFogLogBuffer(bool hiddenBefore, bool hiddenAfter, SrpEnemyAiActionType type)
     {
+        string summary = SrpEnemyAiAction.IsFree(type)
+            ? null
+            : type == SrpEnemyAiActionType.Move ? "보이지 않는 적이 움직였습니다." : "보이지 않는 적이 행동했습니다.";
+        EndFogLogBuffer(hiddenBefore && hiddenAfter, summary);
+    }
+
+    /// <summary>모은 로그를 쓴다. hidden이면 모은 줄을 버리고 summary(null이면 아무것도)만 쓴다.</summary>
+    void EndFogLogBuffer(bool hidden, string summary)
+    {
         var buffered = _fogLogBuffer;
         _fogLogBuffer = null;
         if (buffered == null)
             return;
-        if (hiddenBefore && hiddenAfter)
+        if (hidden)
         {
-            if (!SrpEnemyAiAction.IsFree(type))
-                LogLine(type == SrpEnemyAiActionType.Move ? "보이지 않는 적이 움직였습니다." : "보이지 않는 적이 행동했습니다.");
+            if (!string.IsNullOrEmpty(summary))
+                LogLine(summary);
             return;
         }
         foreach (var line in buffered)

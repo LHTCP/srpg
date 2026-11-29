@@ -13,7 +13,7 @@
 | 안개 끔 회귀(기본값, 시뮬레이션 수치) | `SrpM1Phase12Tests.FogOff_DefaultIsOffAndEverythingVisible`, `FogOff_SimulationMatchesNoFogConfig`, 기존 테스트 270개 | 완전 | 측정 하네스 14케이스도 11차와 같음 |
 | 로비 설정과 핫시트 적용 | `SrpM1Phase12Tests.FogSettings_HotseatNeedsOptIn` | 완전 | 로비 버튼 화면은 Unity 확인(19.5절) |
 | 적 AI가 아는 정보만 씀(대상, 위험 판단, 마지막으로 본 위치) | `SrpM1Phase12Tests.FogAi_UsesOnlyKnownEnemies`, `FogAi_DangerCountsOnlyKnownEnemies`, `FogAi_ApproachesLastSeenPosition` | 완전 | 보이지 않는 적을 뺀 전장과 같은 판단. 보이지 않는 사격수가 만드는 위험으로는 물러나지 않음 |
-| 적 AI 탐색 이동 | `SrpM1Phase12Tests.FogAi_ExploresTowardEnemyStart`, `FogAi_ExploresNearestUnseenTileAfterArriving` | 완전 | |
+| 적 AI 탐색 이동 | `SrpM1Phase12Tests.FogAi_ExploresTowardEnemyStart`, `FogAi_ExploresNearestUnseenTileAfterArriving`, `FogAi_ExplorationDoesNotOscillate` | 완전 | 여러 활성화에 걸쳐 되돌아가지 않음(PR #113 리뷰) |
 | 안개 켬 시뮬레이션 결정성 | `SrpM1Phase12Tests.FogOn_SimulationRunsDeterministically` | 부분 | 수치 기준 없음(측정용, Q34) |
 | 화면 표시(어두운 칸, 숨김, "?", 로그) | 없음 | 미검증 | Unity 확인(19.5절) |
 

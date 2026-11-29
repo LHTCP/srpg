@@ -1299,7 +1299,8 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         if (SrpTurnOrder.TryConsumeActivationForGroggyRecovery(next, out int recoveredPg))
         {
             SpawnWorldFeedback(next, "그로기 회복", new Color(0.72f, 0.86f, 1f));
-            LogLine($"그로기 회복: {next.displayName}({next.id}) 이번 행동 불가 | PG +{recoveredPg} → {next.pg}/{next.maxPg} | 다음 행동까지 재붕괴 보호");
+            if (!IsHiddenFromViewer(next))
+                LogLine($"그로기 회복: {next.displayName}({next.id}) 이번 행동 불가 | PG +{recoveredPg} → {next.pg}/{next.maxPg} | 다음 행동까지 재붕괴 보호");
             RefreshUnitViews();
             AdvanceToNextActivation();
             return;
@@ -1308,7 +1309,17 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         // 안개(12차): 핫시트에서 안개를 켰으면 보는 진영이 바뀌므로 다시 그린다.
         if (IsFogActive)
             RefreshUnitViews();
-        BeginSelectUnit(next);
+        // 안개(12차): 활성화 시작의 턴 시작 패시브 로그도 보이지 않는 적이면 감춘다.
+        bool hiddenNext = IsHiddenFromViewer(next);
+        BeginFogLogBuffer();
+        try
+        {
+            BeginSelectUnit(next);
+        }
+        finally
+        {
+            EndFogLogBuffer(hiddenNext, null);
+        }
         SpawnWorldFeedback(next, "\uD134 \uC2DC\uC791", new Color(1f, 0.92f, 0.35f));
         LogLine(IsHiddenFromViewer(next)
             ? "행동 시작: 보이지 않는 적"
