@@ -136,7 +136,9 @@ public static class SrpSkills
 
             case SrpTargetType.SingleEnemy:
                 var occ = state.GetOccupant(x, y);
-                return occ != null && !occ.eliminated && occ.owner != caster.owner;
+                // 안개(12차): 보이지 않는 적은 단일 대상으로 고를 수 없다. 범위 스킬은 칸만 닿으면 되므로 그대로다.
+                return occ != null && !occ.eliminated && occ.owner != caster.owner
+                    && SrpVisibility.IsUnitVisibleTo(state, caster.owner, occ);
 
             case SrpTargetType.SingleAlly:
                 var ally = state.GetOccupant(x, y);

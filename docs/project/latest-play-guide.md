@@ -62,6 +62,10 @@ Windows 보안 경고가 뜰 수 있다. 이 경우 `BUILD_INFO.txt`와 workflow
 
 문제가 있으면 GitHub issue에 빌드 버전, 커밋 SHA, 실행 환경, 재현 절차를 남긴다.
 
+## 실험 설정 파일
+
+첫 실행에 실행 파일 옆에 `srpg-settings.json`이 생긴다. 이동 규칙, 되감기 횟수, 전장의 안개, 적 AI 위험 회피 기준 같은 기획 미정 값을 이 파일로 바꿔 볼 수 있다. 로비 아래쪽에 지금 값과 파일 경로가 나오고, 고친 뒤 "설정 다시 읽기"를 누르면 적용된다. 키와 값의 뜻은 [SRPG 실험 설정 가이드](../srpg/SRPG_실험_설정_가이드.md)를 본다. 문제를 보고할 때 이 파일을 기본값에서 바꿨다면 파일도 같이 남긴다.
+
 ## itch.io에서 받기
 
 itch.io 페이지 <https://lhtcp.itch.io/lhtcp-srpg>는 비개발자와 외부 테스터에게 안내할 기본 배포면이다. 다만 GitHub Actions artifact가 성공했다고 해서 itch.io에 자동으로 파일이 보이는 것은 아니다.

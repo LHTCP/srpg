@@ -14,12 +14,14 @@
 | `SrpPathfinder.cs` | 이동 탐색 |
 | `SrpTurnOrder.cs` | 속도 기반 라운드 턴 |
 | `SrpOverwatch.cs` | 명시형 ReactionShot/오버워치 예약·발동 처리 |
-| `SrpEnemyAi.cs` | 적 진영 기본 AI 판단(순수 로직): 공격, 스킬(범위·태그·회복 포함)과 오버클럭, 이동, 재장전, 엄폐, 경계태세, 태세·방향 선택, 맵이 켠 승리 조건과 내장 추가 조건. 런타임과 AI 시뮬레이션이 공유 |
+| `SrpEnemyAi.cs` | 적 진영 기본 AI 판단(순수 로직): 공격, 스킬(범위·태그·회복 포함)과 오버클럭, 이동, 재장전, 엄폐, 경계태세, 태세·방향 선택, 위험 판단(경로·지형 사선)과 후퇴, 맵이 켠 승리 조건과 추가 조건(조건의 AI 힌트). 런타임과 AI 시뮬레이션이 공유 |
 | `SrpBattleFlow.cs` | 전투 진행 규칙(순수 로직): 라운드/활성화 시작, 이동·공격·스킬·재장전·엄폐, 기회공격·경계사격, AI 행동 실행. 런타임과 AI 시뮬레이션이 공유 |
-| `SrpVictory.cs` | 승패 판정(순수 로직): 전멸, 맵이 켠 지휘관 처치/상호작용 목표, 맵의 승리 조건 목록과 패배 조건 목록(`ISrpVictoryCondition`, 내장 조건 4종), 라운드 종료 시 진행도 갱신 |
+| `SrpVictory.cs` | 승패 판정(순수 로직): 전멸, 맵이 켠 지휘관 처치/상호작용 목표, 맵의 승리 조건 목록과 패배 조건 목록(`ISrpVictoryCondition`, 내장 조건 4종), 적 AI 판단 힌트(`ISrpVictoryAiHintSource`), 라운드 종료 시 진행도 갱신 |
 | `SrpLineOfSight.cs` | 시야(LOS) 판정 모듈(순수 로직): 시야 불필요/지형 차단/지형·유닛 차단. 스킬 대상 지정이 사용 |
 | `SrpMoveRule.cs` | 이동 규칙 설정(순수 데이터): 기존 방식(이동력 나눠 쓰기)/짧은 이동·긴 이동, 활성화당 횟수, 긴 이동 배수, 긴 이동 뒤 종료. 전투 상태가 들고, 규칙 처리는 `SrpBattleFlow`가 한다 |
+| `SrpVisibility.cs` | 전장의 안개(순수 로직, 12차): 설정(`SrpFogRule`, 기본 끔), 진영별 가시 칸·보이는 적, 마지막으로 본 위치 기억(`SrpFogMemory`, 전투 상태에 들어 Clone과 함께 복사), 적 AI용 아는 정보 복제본 |
 | `SrpRewindBudget.cs` | 전투 중 되감기 횟수 한도(순수 로직): 남은 횟수, 소모, 판 시작 초기화, 로비 순환 값. 컨트롤러가 스냅숏 밖에 들고 있는다 |
+| `SrpAiTuning.cs` | 적 AI 판단 기준(순수 데이터, 13차): 위험 회피 기준(사격 역할, HP 비율, 위험 칸 감점). 11차 상수를 옮겼고 기본값이 같다. 전투 상태가 들고 Clone과 함께 복사, 판단은 `SrpEnemyAi`가 한다 |
 
 ### 2) HUD (`srpg-hud`)
 
@@ -33,6 +35,7 @@
 | 파일 | 설명 |
 | ---- | ---- |
 | `SrpGameController.Rendering.cs` | 그리드/유닛 렌더링 |
+| `SrpGameController.Fog.cs` | 전장의 안개 표시(12차): 보이지 않는 칸 어둡게, 보이지 않는 적 숨김, 마지막으로 본 위치 표시, 순서 패널 "?", 보이지 않는 적 로그 |
 | `SrpTileView.cs` | 타일 클릭 위임 |
 
 ### 4) 메이커 (`srpg-makers`)
@@ -58,6 +61,9 @@
 | `SrpDefaultSkills.cs` | 기본 스킬 데이터 |
 | `SrpMapPreset.cs` | 프리셋 enum |
 | `SrpGameSettings.cs` | 씬 간 설정 전달 |
+| `SrpExperimentSettings.cs` | 실험 설정(순수 로직, 13차): 정규화된 설정 묶음, 읽힌 값(DTO), 검증·정규화(범위 경계, 모르는 키, 형식 오류, 파싱 실패 시 기본값), 기본값 템플릿, 로비 요약 문구 |
+| `SrpExperimentSettingsFile.cs` | 실험 설정 파일 `srpg-settings.json`의 위치(실행 파일 옆/프로젝트 루트, 안 되면 persistentDataPath), 읽기, 템플릿 쓰기 |
+| `SrpMiniJson.cs` | 설정 파일용 작은 JSON 읽기(순수 로직, 13차). 키·값 형식을 그대로 돌려줘 모르는 키와 형식 오류를 경고할 수 있다. 맵·유닛 데이터는 계속 JsonUtility |
 
 ### 6) 로비 (`srpg-lobby`)
 

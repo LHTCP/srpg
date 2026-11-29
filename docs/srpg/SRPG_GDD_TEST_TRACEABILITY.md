@@ -1,5 +1,49 @@
 # SRPG GDD-테스트 추적 매핑표 (v2)
 
+## 2026-11-30 update - 13차 실험 설정 파일 추적
+
+| Item | Tests | Status | Notes |
+| --- | --- | --- | --- |
+| 기본값이 12차까지의 코드 기본값과 같음 (계획 문서 20절) | `SrpM1Phase13Tests.Settings_DefaultsMatchPreviousCode`, `Settings_TemplateRoundTripsToDefaults` | 완전 | 11차 AI 상수 값 포함 |
+| 템플릿 왕복, 빠진 키는 기본값 | `Settings_CustomValuesRoundTrip`, `Settings_MissingKeysUseDefaults` | 완전 | |
+| 범위 경계(경계로 맞추고 경고, 양 끝 값은 그대로) | `Settings_OutOfRangeIsClampedWithWarning`(10가지), `Settings_BoundaryValuesAreKept`, `Settings_LongRangeMultiplierIsClamped` | 완전 | |
+| 모르는 키·형식 오류·중복 키·모르는 버전 | `Settings_UnknownKeysAreIgnoredWithWarning`, `Settings_WrongTypeUsesDefaultForThatKey`, `Settings_DuplicateKeyAndVersion` | 완전 | 대소문자·묶음 안내 |
+| 파싱 실패 시 전부 기본값, 줄 번호 | `Settings_ParseFailureUsesAllDefaults`(8가지), `Settings_ParseErrorReportsLine`, `MiniJson_ParsesValues` | 완전 | |
+| 파일 위치(템플릿 생성, 대체 위치, 깨진 파일 보존) | `SettingsFile_CreatesTemplateThenReadsIt`, `SettingsFile_FallsBackWhenPrimaryIsNotWritable`, `SettingsFile_BrokenFileIsKept` | 부분 | 임시 폴더로 확인. 실제 `Application.dataPath` 위치는 Unity 확인 필요 |
+| 지금 설정에 넣기·읽기, 로비 요약 문구 | `Settings_ApplyAndCaptureGameSettings`, `Settings_DescribeForLobby` | 부분 | 로비 화면 표시는 미확인 |
+| AI 기준 규칙 객체의 스냅숏 복제와 판단 반영 | `AiTuning_IsPartOfSnapshot`, `AiTuning_ClampsWhenRead`, `AiTuning_ShooterAvoidanceCanBeTurnedOff`, `AiTuning_HpPercentChangesFragility` | 완전 | 감점 값의 판단 반영은 테스트하지 않음 |
+| 시뮬레이션 기본값 동일 | `AiTuning_SimulationDefaultIsUnchanged` | 완전 | 두 이동 규칙 |
+
+## 2026-11-29 update - 12차 전장의 안개 추적
+
+| Item | Tests | Status | Notes |
+| --- | --- | --- | --- |
+| 가시 칸 계산(시야 거리, 칸 목록과 칸 판정 일치) (계획 문서 19절) | `SrpM1Phase12Tests.Fog_VisibleTilesFollowSightRange` | 완전 | 체비셰프 거리 |
+| 지형 사선 차단, 유닛은 시야를 막지 않음 | `SrpM1Phase12Tests.Fog_TerrainBlocksSight`, `Fog_UnitsDoNotBlockSight` | 완전 | 5차 `SrpLineOfSight` `Terrain` 규칙 |
+| 진영 시야 공유 | `SrpM1Phase12Tests.Fog_AlliesShareSight` | 완전 | |
+| 승리 조건 칸은 늘 보임 | `SrpM1Phase12Tests.Fog_VictoryTilesAlwaysVisible` | 부분 | 거점만 확인. 도달 칸·상호작용 목표는 같은 경로 |
+| 마지막으로 본 위치 기억과 잊기, 스냅숏 복원 | `SrpM1Phase12Tests.Fog_MemoryUpdatesAndForgets`, `Fog_MemoryIsPartOfSnapshot` | 완전 | 이동이 기억을 갱신함 |
+| 보이지 않는 적 대상 지정 불가, 범위 스킬은 그대로 | `SrpM1Phase12Tests.Fog_HiddenEnemyCannotBeTargeted`, `Fog_AreaSkillHitsHiddenUnits` | 완전 | AI 공격 실행도 거부 |
+| 안개 끔 회귀(기본값, 시뮬레이션 수치) | `SrpM1Phase12Tests.FogOff_DefaultIsOffAndEverythingVisible`, `FogOff_SimulationMatchesNoFogConfig`, 기존 테스트 270개 | 완전 | 측정 하네스 14케이스도 11차와 같음 |
+| 로비 설정과 핫시트 적용 | `SrpM1Phase12Tests.FogSettings_HotseatNeedsOptIn` | 완전 | 로비 버튼 화면은 Unity 확인(19.5절) |
+| 적 AI가 아는 정보만 씀(대상, 위험 판단, 마지막으로 본 위치) | `SrpM1Phase12Tests.FogAi_UsesOnlyKnownEnemies`, `FogAi_DangerCountsOnlyKnownEnemies`, `FogAi_ApproachesLastSeenPosition` | 완전 | 보이지 않는 적을 뺀 전장과 같은 판단. 보이지 않는 사격수가 만드는 위험으로는 물러나지 않음 |
+| 적 AI 탐색 이동 | `SrpM1Phase12Tests.FogAi_ExploresTowardEnemyStart`, `FogAi_ExploresNearestUnseenTileAfterArriving`, `FogAi_ExplorationDoesNotOscillate` | 완전 | 여러 활성화에 걸쳐 되돌아가지 않음(PR #113 리뷰) |
+| 안개 켬 시뮬레이션 결정성 | `SrpM1Phase12Tests.FogOn_SimulationRunsDeterministically` | 부분 | 수치 기준 없음(측정용, Q34) |
+| 화면 표시(어두운 칸, 숨김, "?", 로그) | 없음 | 미검증 | Unity 확인(19.5절) |
+
+## 2026-11-29 update - 11차 적 AI 마무리 추적
+
+| Item | Tests | Status | Notes |
+| --- | --- | --- | --- |
+| 지휘관 후퇴(이미 위험한 칸이면 덜 위험한 칸으로) (계획 문서 18절) | `SrpM1Phase11Tests.EnemyAi_CommanderRetreatsFromLethalTile`, `EnemyAi_CommanderRetreatCountsPathThroughVacatedTile` | 완전 | 공격 뒤 AP 1에서도 물러남. 비운 칸을 지나 따라오는 적(PR #112 리뷰) |
+| 제자리 처치가 후퇴보다 먼저 | `SrpM1Phase11Tests.EnemyAi_CommanderFinishesKillBeforeRetreating` | 완전 | 쓰러뜨리지 못하는 공격이면 먼저 물러남 |
+| 후퇴는 자리를 지킬 때만 | `SrpM1Phase11Tests.EnemyAi_CommanderRetreatOnlyWhileHolding` | 완전 | 혼자 남음, 지휘관 처치 규칙 꺼짐 |
+| 쉽게 쓰러지는 유닛의 위험 회피(사격 역할, HP 절반 이하, 앞줄 조건) | `SrpM1Phase11Tests.EnemyAi_ShooterAvoidsLethalTileWhileFrontLineRemains`, `EnemyAi_ShooterRetreatsFromLethalTile`, `EnemyAi_LowHpUnitAvoidsLethalAttackTile` | 완전 | |
+| 위험 판단의 경로·지형 사선 기준 | `SrpM1Phase11Tests.EnemyAi_DangerIgnoresBlockedLines`, 8차 지휘관 위험 판단 테스트 2건 | 완전 | |
+| 추가 조건의 AI 힌트(목표 칸, 처치할 유닛, 거점, 힌트 없는 조건) | `SrpM1Phase11Tests.EnemyAi_UsesReachHintFromCustomCondition`, `EnemyAi_UsesDefeatUnitsHintFromCustomCondition`, `EnemyAi_UsesZoneHintFromCustomCondition` | 완전 | 테스트용 조건 클래스를 등록해 확인 |
+| 내장 조건의 AI 힌트 | `SrpM1Phase11Tests.BuiltInConditions_ExposeAiHints`, 8차 추가 조건 AI 테스트 | 완전 | 수치가 바꾸기 전과 같음(계획 문서 18.1절) |
+| AI끼리 먼저 움직이는 쪽이 지던 문제 | `SrpM1Phase11Tests.QaIntegrated_HeuristicMirrorIsNotOneSided`(두 이동 규칙) | 부분 | 0이 아님만 고정. 기본값 0.027, 기존 방식 0.133으로 아직 쏠림(Q31) |
+
 ## 2026-11-25 update - 10차 이동 규칙 설정 추적
 
 | Item | Tests | Status | Notes |
