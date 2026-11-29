@@ -2,6 +2,14 @@
 
 ## 2026-11-30
 
+- 웹 데이터 에디터와 전투 반응 규칙 설정
+  - `tools/web-editor/`: 브라우저에서 여는 데이터 에디터(빌드 없음). 실험 설정, 캐릭터 DB, 스킬 DB, 맵 JSON을 게임 형식 그대로 읽고 쓴다. Chrome·Edge는 게임 데이터 폴더를 열어 원래 파일에 바로 저장하고, 다른 브라우저는 내려받는다. 사용 안내 `docs/project/web-editor.md`
+  - 맵 탭: 프리셋 복사·빈 맵, 크기 바꾸기, 지형·엄폐물·엄폐 벽·유닛 배치·상호작용 지점, 승리·패배 조건, 허용 스킬, 맵 검사(템플릿 누락, 캐릭터 DB와 다른 값, 겹침, 조건 칸)
+  - 내장 기본 데이터 `tools/web-editor/defaults.js`는 C# 기본값에서 만든다(`scripts/export-web-editor-defaults.sh`). 로직 테스트 `WebEditorDefaultsTests`가 기본 데이터·설정 키와 어긋나면 실패한다
+  - 실험 설정 `combat` 묶음(새 규칙 객체 `SrpCombatTuning`, 전투 상태 `CombatTuning`): `parryEnabled`, `dodgeEnabled`, `dodgeBaseChancePercent`(기본 50), `directionalBonusEnabled`. 기본값은 기존 동작과 같다. 시뮬레이션 `SrpBattleSimConfig.combatTuning`
+  - 테스트: `SrpCombatTuningTests` 7건, `WebEditorDefaultsTests` 1건
+  - 검증: Unity 미실행. 로직 테스트, `scripts/validate-repo.sh` 통과. `scripts/run-compile-check.sh`는 Unity 설치가 없어 돌리지 못했다
+
 - 13차: 실험 설정 모음(설정 파일 `srpg-settings.json`)
   - 기획 미정 값을 빌드 없이 바꾸는 설정 파일. 위치는 실행 파일 옆(에디터는 프로젝트 루트, `.gitignore`), 쓸 수 없으면 `persistentDataPath`. 파일이 없으면 값마다 `_키` 설명이 붙은 기본값 템플릿을 써 준다. 사용 안내 `SRPG_실험_설정_가이드.md`
   - 키: `enemyAiEnabled`, `rewind.limit`/`perSideInHotseat`, `move.mode`/`movesPerActivation`/`longRangeMultiplier`/`endActivationAfterLongMove`, `fog.enabled`/`sightRange`/`inHotseat`, `ai.avoidDangerForShooters`/`avoidDangerHpPercent`/`dangerousTilePenalty`

@@ -68,6 +68,12 @@ public static class SrpGameSettings
     /// </summary>
     public static SrpAiTuning AiTuning = SrpAiTuning.CreateDefault();
 
+    /// <summary>
+    /// 전투 반응 규칙(패링·회피·측후면 보너스 켜기/끄기, 회피 기준 성공률). 기본값은 기존 동작과 같다.
+    /// 로비 버튼은 없고 실험 설정 파일(combat 묶음)로만 바꾼다. 전투를 시작할 때 복사해 전투 상태에 넣는다.
+    /// </summary>
+    public static SrpCombatTuning CombatTuning = SrpCombatTuning.CreateDefault();
+
     /// <summary>마지막으로 읽은 실험 설정 파일 결과(경로, 경고, 오류). 아직 읽지 않았으면 null.</summary>
     public static SrpExperimentSettingsLoadResult ExperimentSettingsLoad = null;
 
@@ -105,6 +111,7 @@ public static class SrpGameSettings
         FogSightRange = s.fogSightRange;
         FogInHotseat = s.fogInHotseat;
         AiTuning = s.aiTuning != null ? s.aiTuning.Clone() : SrpAiTuning.CreateDefault();
+        CombatTuning = s.combatTuning != null ? s.combatTuning.Clone() : SrpCombatTuning.CreateDefault();
     }
 
     /// <summary>지금 설정(로비 버튼으로 바꾼 값 포함)을 실험 설정 묶음으로 읽는다. 로비 요약 표시에 쓴다.</summary>
@@ -120,6 +127,7 @@ public static class SrpGameSettings
             fogSightRange = FogSightRange,
             fogInHotseat = FogInHotseat,
             aiTuning = AiTuning != null ? AiTuning.Clone() : SrpAiTuning.CreateDefault(),
+            combatTuning = CombatTuning != null ? CombatTuning.Clone() : SrpCombatTuning.CreateDefault(),
         };
     }
 

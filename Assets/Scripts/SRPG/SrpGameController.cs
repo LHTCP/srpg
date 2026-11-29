@@ -1012,6 +1012,10 @@ public partial class SrpGameController : MonoBehaviour, ISrpBattleFlowObserver
         _state.AiTuning = SrpGameSettings.AiTuning != null
             ? SrpGameSettings.AiTuning.Clone()
             : SrpAiTuning.CreateDefault();
+        // 전투 반응 규칙(패링·회피·측후면 보너스)도 실험 설정 파일에서 온 값을 복사한다.
+        _state.CombatTuning = SrpGameSettings.CombatTuning != null
+            ? SrpGameSettings.CombatTuning.Clone()
+            : SrpCombatTuning.CreateDefault();
     }
 
     /// <summary>로비의 안개 설정(12차)을 전투 상태에 넣는다. 핫시트는 FogInHotseat를 켰을 때만 안개를 쓴다.</summary>

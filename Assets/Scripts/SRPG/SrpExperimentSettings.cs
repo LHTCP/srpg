@@ -22,6 +22,7 @@ public sealed class SrpExperimentSettings
     public int fogSightRange = SrpFogRule.DefaultSightRange;
     public bool fogInHotseat = false;
     public SrpAiTuning aiTuning = SrpAiTuning.CreateDefault();
+    public SrpCombatTuning combatTuning = SrpCombatTuning.CreateDefault();
 
     public static SrpExperimentSettings CreateDefault()
     {
@@ -33,6 +34,7 @@ public sealed class SrpExperimentSettings
         var copy = (SrpExperimentSettings)MemberwiseClone();
         copy.moveRule = moveRule != null ? moveRule.Clone() : SrpMoveRule.CreateDefault();
         copy.aiTuning = aiTuning != null ? aiTuning.Clone() : SrpAiTuning.CreateDefault();
+        copy.combatTuning = combatTuning != null ? combatTuning.Clone() : SrpCombatTuning.CreateDefault();
         return copy;
     }
 
@@ -45,6 +47,8 @@ public sealed class SrpExperimentSettings
         var om = other.moveRule ?? SrpMoveRule.CreateDefault();
         var a = aiTuning ?? SrpAiTuning.CreateDefault();
         var oa = other.aiTuning ?? SrpAiTuning.CreateDefault();
+        var c = combatTuning ?? SrpCombatTuning.CreateDefault();
+        var oc = other.combatTuning ?? SrpCombatTuning.CreateDefault();
         return enemyAiEnabled == other.enemyAiEnabled
             && SrpRewindBudget.Normalize(rewindLimit) == SrpRewindBudget.Normalize(other.rewindLimit)
             && rewindPerSideInHotseat == other.rewindPerSideInHotseat
@@ -57,7 +61,11 @@ public sealed class SrpExperimentSettings
             && fogInHotseat == other.fogInHotseat
             && a.avoidDangerForShooters == oa.avoidDangerForShooters
             && a.avoidDangerHpPercent == oa.avoidDangerHpPercent
-            && a.dangerousTilePenalty == oa.dangerousTilePenalty;
+            && a.dangerousTilePenalty == oa.dangerousTilePenalty
+            && c.parryEnabled == oc.parryEnabled
+            && c.dodgeEnabled == oc.dodgeEnabled
+            && c.dodgeBaseChancePercent == oc.dodgeBaseChancePercent
+            && c.directionalBonusEnabled == oc.directionalBonusEnabled;
     }
 
     /// <summary>로비 요약 첫 줄: 적 AI, 되감기, 이동, 안개.</summary>
@@ -72,7 +80,25 @@ public sealed class SrpExperimentSettings
             ? $"켬(시야 {fogSightRange}{(fogInHotseat ? ", 핫시트 포함" : "")})"
             : "끔";
         string rewind = SrpRewindBudget.DescribeLimit(rewindLimit) + (rewindPerSideInHotseat ? "(핫시트 진영별)" : "");
-        return $"적 AI {(enemyAiEnabled ? "켬" : "끔")} · 되감기 {rewind} · 이동 {move} · 안개 {fog}";
+        return $"적 AI {(enemyAiEnabled ? "켬" : "끔")} · 되감기 {rewind} · 이동 {move} · 안개 {fog}{DescribeCombat()}";
+    }
+
+    /// <summary>전투 반응 규칙 요약. 기본값이면 빈 문자열이라 로비 요약이 그전과 같다.</summary>
+    string DescribeCombat()
+    {
+        var c = combatTuning ?? SrpCombatTuning.CreateDefault();
+        if (c.IsDefault)
+            return "";
+        var parts = new List<string>();
+        if (!c.parryEnabled)
+            parts.Add("패링 끔");
+        if (!c.dodgeEnabled)
+            parts.Add("회피 끔");
+        else if (c.dodgeBaseChancePercent != SrpCombatTuning.DefaultDodgeBaseChancePercent)
+            parts.Add($"회피 {c.DodgeBaseChancePercent}%");
+        if (!c.directionalBonusEnabled)
+            parts.Add("측후면 보너스 끔");
+        return " · " + string.Join(", ", parts);
     }
 
     /// <summary>로비 요약 둘째 줄: AI 위험 회피 기준.</summary>
@@ -104,6 +130,10 @@ public sealed class SrpExperimentSettingsDto
     public bool? aiAvoidDangerForShooters;
     public int? aiAvoidDangerHpPercent;
     public int? aiDangerousTilePenalty;
+    public bool? combatParryEnabled;
+    public bool? combatDodgeEnabled;
+    public int? combatDodgeBaseChancePercent;
+    public bool? combatDirectionalBonusEnabled;
 }
 
 /// <summary>설정 파일을 읽은 결과. 오류가 있으면 <see cref="settings"/>는 전부 기본값이다.</summary>
@@ -146,7 +176,7 @@ public static class SrpExperimentSettingsReader
         public string Path => section.Length == 0 ? key : section + "." + key;
     }
 
-    static readonly string[] Sections = { "rewind", "move", "fog", "ai" };
+    static readonly string[] Sections = { "rewind", "move", "fog", "ai", "combat" };
 
     static readonly FieldSpec[] Fields =
     {
@@ -247,6 +277,34 @@ public static class SrpExperimentSettingsReader
             assign = (d, v) => d.aiDangerousTilePenalty = (int)(double)v,
             format = s => Int(s.aiTuning != null ? s.aiTuning.dangerousTilePenalty : SrpAiTuning.DefaultDangerousTilePenalty),
             help = "위험한 칸에 설 때의 감점, 0~1000. 기본 150(공격 칸 가산 100보다 크고 처단 200보다 작다). 0이면 칸을 고를 때 감점하지 않는다.",
+        },
+        new FieldSpec
+        {
+            section = "combat", key = "parryEnabled", kind = ValueKind.Bool,
+            assign = (d, v) => d.combatParryEnabled = (bool)v,
+            format = s => Bool(s.combatTuning == null || s.combatTuning.parryEnabled),
+            help = "패링(ParryUser 태그 유닛이 정면 근접 공격을 받아치는 반응). 기본 true. false면 패링이 나오지 않는다.",
+        },
+        new FieldSpec
+        {
+            section = "combat", key = "dodgeEnabled", kind = ValueKind.Bool,
+            assign = (d, v) => d.combatDodgeEnabled = (bool)v,
+            format = s => Bool(s.combatTuning == null || s.combatTuning.dodgeEnabled),
+            help = "회피(공격 태세 유닛이 원거리 공격을 RP로 피하는 반응). 기본 true. false면 회피 시도가 없다.",
+        },
+        new FieldSpec
+        {
+            section = "combat", key = "dodgeBaseChancePercent", kind = ValueKind.Int,
+            assign = (d, v) => d.combatDodgeBaseChancePercent = (int)(double)v,
+            format = s => Int(s.combatTuning != null ? s.combatTuning.dodgeBaseChancePercent : SrpCombatTuning.DefaultDodgeBaseChancePercent),
+            help = "회피 기준 성공률(%), 0~100. 기본 50. 측면 -15, 후면 -30, 속도 차 1마다 2를 더한 뒤 10~80으로 자른다.",
+        },
+        new FieldSpec
+        {
+            section = "combat", key = "directionalBonusEnabled", kind = ValueKind.Bool,
+            assign = (d, v) => d.combatDirectionalBonusEnabled = (bool)v,
+            format = s => Bool(s.combatTuning == null || s.combatTuning.directionalBonusEnabled),
+            help = "측면(+1/+1)·후면(+2/+2) 공격 추가 피해. 기본 true. false면 방향과 관계없이 같은 피해다(회피 확률 감점은 그대로).",
         },
     };
 
@@ -382,6 +440,16 @@ public static class SrpExperimentSettingsReader
         if (dto.aiDangerousTilePenalty.HasValue)
             s.aiTuning.dangerousTilePenalty = ClampInt(dto.aiDangerousTilePenalty.Value,
                 SrpAiTuning.MinDangerousTilePenalty, SrpAiTuning.MaxDangerousTilePenalty, "ai.dangerousTilePenalty", warnings);
+
+        if (dto.combatParryEnabled.HasValue)
+            s.combatTuning.parryEnabled = dto.combatParryEnabled.Value;
+        if (dto.combatDodgeEnabled.HasValue)
+            s.combatTuning.dodgeEnabled = dto.combatDodgeEnabled.Value;
+        if (dto.combatDodgeBaseChancePercent.HasValue)
+            s.combatTuning.dodgeBaseChancePercent = ClampInt(dto.combatDodgeBaseChancePercent.Value,
+                SrpCombatTuning.MinDodgeBaseChancePercent, SrpCombatTuning.MaxDodgeBaseChancePercent, "combat.dodgeBaseChancePercent", warnings);
+        if (dto.combatDirectionalBonusEnabled.HasValue)
+            s.combatTuning.directionalBonusEnabled = dto.combatDirectionalBonusEnabled.Value;
         return s;
     }
 

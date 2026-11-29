@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SRPG 데이터 에디터</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">SRPG 데이터 에디터</div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="topbar-actions">
+    <button id="btn-open-folder" class="primary" title="게임 데이터 폴더나 실행 파일 폴더를 골라 JSON을 한 번에 읽습니다(Chrome·Edge)">폴더 열기</button>
+    <button id="btn-save-all" title="바뀐 파일을 모두 저장합니다">바뀐 파일 모두 저장</button>
+  </div>
+</header>
+<div id="status" class="status"></div>
+<main id="main"></main>
+<div id="toast" class="toast"></div>
+<!-- 브라우저 기본 파일 선택(파일 접근 API가 없는 브라우저용) -->
+<input type="file" id="file-input" accept=".json,application/json" hidden>
+<script src="defaults.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>
