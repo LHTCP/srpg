@@ -4,6 +4,8 @@
 
 ## 먼저 읽을 문서
 
+캐릭터·배경의 디자인 벤치마킹은 [아트 방향과 작품별 참고점](art/ART_DIRECTION.md)에서 시작한다. [베이스·헤어·의상 후보 비교](art/CHARACTER_ASSET_RESEARCH.md)와 [AI 모델링 사례 및 프로젝트 실험 결과](art/MODELING_WORKFLOW_RESEARCH.md)를 함께 볼 수 있다. 전투 화면 배치는 [전술 UI 벤치마킹](SRPG_TACTICAL_UI_REDESIGN_RESEARCH_2026-06-15.md)에 정리했다.
+
 | 순서 | 문서 | 역할 |
 | --- | --- | --- |
 | 1 | [SRPG_README.md](SRPG_README.md) | 현재 상태와 실행/검증 진입점 |
