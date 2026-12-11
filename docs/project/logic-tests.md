@@ -44,6 +44,7 @@ bash ./scripts/run-logic-tests.sh
 
 - `tools/logic-tests/LogicTests.csproj`: 저장소의 소스 파일을 직접 참조한다. `Assets` 밖이라 Unity는 이 폴더를 보지 않는다.
 - `tools/logic-tests/UnityStubs.cs`: `UnityEngine`의 최소 스텁(`Mathf`, `Vector2Int`, `JsonUtility` 등). 로직이 쓰는 멤버만 있다.
+- `tools/logic-tests/WebEditorDefaultsTests.cs`: 웹 데이터 에디터의 내장 기본 데이터(`tools/web-editor/defaults.js`)가 C# 기본값과 같은지 본다. 어긋나면 `bash ./scripts/export-web-editor-defaults.sh`로 다시 만든다([web-editor.md](web-editor.md)). Unity는 이 파일을 컴파일하지 않는다.
 - `scripts/run-logic-tests.sh`: 실행 스크립트.
 
 ### Unity와 다른 점

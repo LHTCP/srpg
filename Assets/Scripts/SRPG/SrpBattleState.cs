@@ -48,6 +48,12 @@ public class SrpBattleState
     /// </summary>
     public SrpAiTuning AiTuning { get; set; } = SrpAiTuning.CreateDefault();
 
+    /// <summary>
+    /// 전투 반응 규칙(패링·회피·측후면 보너스) 켜기/끄기와 회피 기준 성공률. 기본값은 기존 동작과 같다.
+    /// 런타임은 실험 설정(SrpGameSettings.CombatTuning)을 넣는다. null이면 기본값으로 본다. 판정은 SrpCombatResolver가 한다.
+    /// </summary>
+    public SrpCombatTuning CombatTuning { get; set; } = SrpCombatTuning.CreateDefault();
+
     /// <summary>진영별 안개 기억(마지막으로 본 적 위치, 시작 위치 중심). Clone에 포함되어 되감기와 시뮬레이션이 같은 기억을 쓴다.</summary>
     public SrpFogMemory FogMemory { get; private set; } = new SrpFogMemory();
 
@@ -122,6 +128,7 @@ public class SrpBattleState
             MoveRule = MoveRule != null ? MoveRule.Clone() : SrpMoveRule.CreateDefault(),
             FogRule = FogRule != null ? FogRule.Clone() : SrpFogRule.CreateDefault(),
             AiTuning = AiTuning != null ? AiTuning.Clone() : SrpAiTuning.CreateDefault(),
+            CombatTuning = CombatTuning != null ? CombatTuning.Clone() : SrpCombatTuning.CreateDefault(),
             FogMemory = FogMemory != null ? FogMemory.Clone() : new SrpFogMemory(),
         };
         foreach (var u in Units)

@@ -29,6 +29,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="UnityStubs.cs" />
+    <!-- 웹 데이터 에디터의 기본 데이터(tools/web-editor/defaults.js)가 C# 기본값과 같은지 본다. Unity에서는 컴파일하지 않는다. -->
+    <Compile Include="WebEditorDefaultsTests.cs" />
     <!--
       MonoBehaviour·UI·렌더링에 의존하는 파일은 뺀다. 새 순수 로직 파일은 자동으로 포함된다.
       새 컨트롤러/뷰 파일을 추가해 여기서 컴파일이 깨지면 아래 제외 목록에 더한다.

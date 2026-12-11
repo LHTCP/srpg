@@ -47,7 +47,8 @@ JSON이다. JSON에는 주석이 없어서 **`_`로 시작하는 키를 설명�
   "rewind": { "limit": -1, "perSideInHotseat": false },
   "move": { "mode": "ShortLong", "movesPerActivation": 1, "longRangeMultiplier": 2.0, "endActivationAfterLongMove": true },
   "fog": { "enabled": false, "sightRange": 7, "inHotseat": false },
-  "ai": { "avoidDangerForShooters": true, "avoidDangerHpPercent": 50, "dangerousTilePenalty": 150 }
+  "ai": { "avoidDangerForShooters": true, "avoidDangerHpPercent": 50, "dangerousTilePenalty": 150 },
+  "combat": { "parryEnabled": true, "dodgeEnabled": true, "dodgeBaseChancePercent": 50, "directionalBonusEnabled": true }
 }
 ```
 
@@ -123,15 +124,26 @@ JSON이다. JSON에는 주석이 없어서 **`_`로 시작하는 키를 설명�
 - 감점 120과 200은 150과 같은 결과였다. 100 이하로 내리면 공격 칸 가산보다 작아져 위험해도 공격 칸으로 나서기 시작한다.
 - 너무 넓히면(모두가 피하기만 하면) 전투가 고착된다. 앞줄 조건이 없던 시험안에서 방벽선 돌파 무승부 83%가 나왔다. 좁히면 "먼저 움직이는 쪽이 지는" 문제가 돌아온다.
 
+### 5.5 전투 반응 규칙 (`combat`)
+
+패링·회피·측후면 공격 보너스를 빼 보거나 회피 확률을 바꿔 보는 값이다. 로비 버튼은 없고 이 파일(또는 [웹 데이터 에디터](../project/web-editor.md))로만 바꾼다. 사람과 AI 모두에게, 예상 표시에도 똑같이 적용된다. 기본값이 아닌 값이 있으면 로비 요약 첫 줄 끝에 "패링 끔"처럼 붙는다.
+
+| 키 | 기본값 | 범위 | 뜻과 바꾸면 달라지는 것 |
+| --- | --- | --- | --- |
+| `combat.parryEnabled` | `true` | true/false | 패링(ParryUser 태그 유닛이 정면에서 패링 가능 근접 공격을 RP로 받아치는 반응). false면 패링이 나오지 않는다 |
+| `combat.dodgeEnabled` | `true` | true/false | 회피(공격 태세 유닛이 2칸 이상 떨어진 원거리 공격을 RP로 피하는 반응). false면 회피 시도가 없고 예상 창에도 나오지 않는다 |
+| `combat.dodgeBaseChancePercent` | `50` | 0~100 | 회피 기준 성공률. 측면 -15, 후면 -30, 속도 차(방어자 - 공격자) 1마다 +2를 한 뒤 10~80으로 자르는 규칙은 그대로다 |
+| `combat.directionalBonusEnabled` | `true` | true/false | 측면(+1 HP/+1 PG)·후면(+2/+2) 공격 추가 피해. false면 방향과 관계없이 같은 피해다. 회피 확률의 측후면 감점과 AI의 방향 판단은 그대로다 |
+
 ## 6. 실험할 때 참고
 
 - 한 번에 한두 값만 바꾼다. 안개·이동·되감기는 서로 얽혀 있다(기획 의도: 안개의 선턴 정보 불리를 이동 범위 차이와 되감기 횟수로 맞춘다).
 - 바꾼 값과 느낀 점을 `_메모` 키에 적어 두면 파일 하나로 공유할 수 있다.
 - AI 시뮬레이션 임계치 테스트(`SrpSimThresholds`)는 이 파일을 읽지 않고 코드 기본값으로 돈다. 설정 파일을 바꿔도 테스트 결과는 그대로다.
-- 시뮬레이션으로 값을 비교하려면 `SrpBattleSimConfig`의 `moveRule`, `fogRule`, `aiTuning`에 값을 넣는다(측정용, [SRPG_AI_SIMULATION_GUIDE.md](SRPG_AI_SIMULATION_GUIDE.md)).
+- 시뮬레이션으로 값을 비교하려면 `SrpBattleSimConfig`의 `moveRule`, `fogRule`, `aiTuning`, `combatTuning`에 값을 넣는다(측정용, [SRPG_AI_SIMULATION_GUIDE.md](SRPG_AI_SIMULATION_GUIDE.md)).
 
 ## 7. 파일에 없는 것
 
-- 유닛·스킬 수치는 이 파일이 아니라 기존 데이터 경로(스킬/유닛 메이커, `skills.json`/`units.json`)로 바꾼다.
-- 맵은 맵 메이커와 JSON 맵 파일로 바꾼다.
+- 유닛·스킬 수치는 이 파일이 아니라 기존 데이터 경로(스킬/유닛 메이커, `skills.json`/`units.json`)로 바꾼다. [웹 데이터 에디터](../project/web-editor.md)로도 고칠 수 있다.
+- 맵은 맵 메이커와 JSON 맵 파일로 바꾼다(웹 데이터 에디터의 맵 탭도 같은 파일을 쓴다).
 - 아직 코드에만 있는 실험 후보는 계획 문서 20.5절에 목록으로 두었다(안개 탐색 거리, 전투 난수 시드 등).
